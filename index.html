@@ -454,7 +454,7 @@ function chunkEnd(text, from) { // long sentences are split at a comma or space
 function speak(natural) {
   const my = ++gen; clearTimeout(timer);
   while (cur < S.length && !/[\p{L}\p{N}]/u.test(S[cur].slice(off))) { if (cur === S.length - 1) return finish(); cur++; off = 0; mark(); }
-  if (isNat()) { synth?.cancel(); return natSpeak(); }
+  if (isNat()) { synth?.cancel(); return natSpeak(natural); }
   audio.pause();
   sentAt = Date.now(); startedAt = 0; quiet = 0;
   const go = () => {
@@ -556,9 +556,10 @@ document.addEventListener('keydown', e => {
    A small voice model runs in a worker and makes real audio a few minutes ahead. One <audio> element
    plays it, so there is no robotic system voice and playback can continue with the screen locked. */
 const NAT_LANGS = ['en', 'fr', 'es', 'pt', 'ko', 'de', 'it', 'ja', 'ru', 'ar'], NAT_NAMES = ['Sarah', 'Lily', 'Jessica', 'Olivia', 'Emily', 'Alex', 'James', 'Robert', 'Sam', 'Daniel'];
+const BRITISH = ['George', 'Lewis', 'Fable', 'Arthur']; // their own model, English only
 const audio = new Audio(); audio.preload = 'auto'; audio.preservesPitch = audio.webkitPreservesPitch = true;
 const nat = { worker: null, state: 'off', busy: false, now: null, clips: new Map(), bad: new Map(), speed: .5 };
-const isNat = () => /^nat:/.test($('voice').value);
+const isNat = () => /^(nat|brit):/.test($('voice').value), engineOf = v => v.split(':')[0];
 const natKey = (i, o) => $('voice').value + '|' + i + '|' + o;
 const SILENCE = (() => { // half a second of nothing, looped while the next words are being made, so iOS keeps the audio open
   const n = 4000, b = new Uint8Array(44 + n * 2), d = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
@@ -568,33 +569,39 @@ const SILENCE = (() => { // half a second of nothing, looped while the next word
 
 function showNat() {
   const loading = nat.state === 'loading';
-  $('nat').hidden = !(loading || (nat.state !== 'ready' && NAT_LANGS.includes(lang) && !(settings.natReady && isNat())));
+  $('nat').hidden = !(loading || (nat.state !== 'ready' && NAT_LANGS.includes(lang) && !settings.natReady && !isNat()));
   $('natGet').hidden = loading; $('natWait').hidden = !loading;
 }
 function loadNat() {
-  if (nat.state === 'loading' || nat.state === 'ready') return;
+  const engine = engineOf($('voice').value);
+  if (nat.engine === engine && (nat.state === 'loading' || nat.state === 'ready')) return;
+  nat.worker?.terminate(); nat.engine = engine; nat.busy = false; nat.job = null; nat.speed = engine === 'brit' ? .8 : .5; nat.warned = 0; // one model in memory at a time
   nat.state = 'loading'; settings.natTrying = (settings.natTrying || 0) + 1; saveSettings(); // left set if the phone runs out of memory and reloads the page
-  $('natProg').value = 0; $('natMsg').textContent = 'Loading natural voices'; showNat();
+  $('natProg').value = 0; $('natMsg').textContent = 'Loading the voice'; showNat();
   const fail = why => {
-    nat.worker?.terminate(); nat.worker = null; nat.state = 'off'; nat.busy = false; delete settings.natTrying; settings.natReady = 0;
-    if (/^nat:/.test(settings.voices[lang])) delete settings.voices[lang];
+    nat.worker?.terminate(); nat.worker = null; nat.state = 'off'; nat.busy = false; delete settings.natTrying;
+    if (engine === 'brit' && !settings.oneThread) { settings.oneThread = 1; saveSettings(); console.warn(why); return loadNat(); } // try again the simple way
+    if (engine === 'nat') settings.natReady = 0;
+    delete settings.voices[lang];
     saveSettings(); const was = playing; pause(); fillVoices(true); showNat();
     toast('The natural voices didn’t load. Check your connection and free space, then try again.' + (was ? ' Press play to use the standard voice.' : '')); console.warn(why);
   };
-  let w; try { w = nat.worker = new Worker('voice/worker.js'); } catch (e) { return fail(e); }
+  let w; try { w = nat.worker = new Worker(engine === 'brit' ? 'voice/british.js' : 'voice/worker.js'); } catch (e) { return fail(e); }
   w.onerror = e => fail(e.message);
   w.onmessage = ({ data: m }) => {
+    if (w !== nat.worker) return; // a voice we've switched away from
     if (m.type === 'failed') return fail(m.message);
-    if (m.type === 'progress') { $('natProg').value = m.value; $('natMsg').textContent = m.value < .995 ? `Loading natural voices, ${Math.floor(m.value * 100)}%` : 'Starting natural voices'; return; }
-    if (m.type === 'ready') { nat.state = 'ready'; settings.natReady = 1; delete settings.natTrying; saveSettings(); showNat(); return pump(); }
+    if (m.type === 'progress') { $('natProg').value = m.value; $('natMsg').textContent = m.value < .995 ? `Loading the voice, ${Math.floor(m.value * 100)}%` : 'Starting the voice'; return; }
+    if (m.type === 'ready') { nat.state = 'ready'; if (engine === 'nat') settings.natReady = 1; delete settings.natTrying; saveSettings(); showNat(); return pump(); }
     // a finished clip
     nat.busy = false; const job = nat.job;
     if (!job || job.key !== m.key) return pump(); // for a document that has since been closed
     if (m.error) { const n = (nat.bad.get(m.key) || 0) + 1; nat.bad.set(m.key, n); if (n > 1) nat.clips.set(m.key, { ...job, dur: 0, skip: true }); console.warn(m.error); }
-    else { nat.speed = nat.speed * .6 + m.took / m.dur * .4; nat.clips.set(m.key, { ...job, dur: m.dur, url: URL.createObjectURL(new Blob([m.buf], { type: 'audio/wav' })) }); }
-    if (playing && isNat() && !nat.now && natKey(cur, off) === m.key && nat.clips.has(m.key)) natSpeak(); else pump();
+    else { nat.speed = nat.speed * .6 + m.took / m.dur * .4;
+      if (nat.speed * settings.rate > 1.15 && ++nat.warned === 6) toast(engine === 'brit' ? 'This voice is heavy for your phone at this speed. If you hear gaps, slow it down or choose another voice.' : 'Your phone is struggling at this speed. If you hear gaps, slow it down.'); nat.clips.set(m.key, { ...job, dur: m.dur, url: URL.createObjectURL(new Blob([m.buf], { type: 'audio/wav' })) }); }
+    if (playing && isNat() && !nat.now && nat.clips.has(natKey(cur, off)) && (!nat.hold || readyAhead() > 15 * settings.rate)) { nat.hold = 0; natSpeak(); } else pump();
   };
-  w.postMessage({ type: 'load' });
+  w.postMessage({ type: 'load', threads: settings.oneThread ? 1 : Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)) });
 }
 function natClear() { for (const c of nat.clips.values()) c.url && URL.revokeObjectURL(c.url); nat.clips.clear(); nat.bad.clear(); nat.now = nat.job = null; }
 function setPace() { audio.defaultPlaybackRate = audio.playbackRate = settings.rate; }
@@ -602,7 +609,13 @@ function sound() { // start whatever is loaded
   setPace();
   audio.play().catch(e => { if (e.name === 'NotAllowedError' && playing) { pause(); toast('Tap play to carry on.'); } });
 }
-function natSpeak() {
+function readyAhead() { // seconds of finished audio from here, or Infinity if the rest of the document is done
+  let i = cur, o = off, t = 0;
+  while (i < S.length) { if (!/[\p{L}\p{N}]/u.test(S[i].slice(o))) { i++; o = 0; continue; } const c = nat.clips.get(natKey(i, o)); if (!c) return t; t += c.dur; if (c.end >= S[i].length) { i++; o = 0; } else o = c.end; }
+  return Infinity;
+}
+function natSpeak(ranDry) {
+  if (ranDry && !nat.clips.has(natKey(cur, off))) nat.hold = 1; else if (!ranDry) nat.hold = 0; // on a slow phone, one longer wait beats a gap after every sentence
   const k = natKey(cur, off), c = nat.clips.get(k);
   if (c?.skip) return advance(c.end);
   if (nat.now === k && !audio.ended) sound(); // resume mid-sentence
@@ -621,7 +634,7 @@ function pump() { // make the first missing clip, up to about three minutes ahea
       const last = end >= S[i].length, para = last && spans[i].parentElement !== spans[i + 1]?.parentElement;
       nat.busy = true; nat.job = { key, i, end };
       const load = nat.speed * settings.rate; // extra refinement when the phone is fast; under 4 passes it starts to slur words
-      return nat.worker.postMessage({ type: 'say', key, text: S[i].slice(o, end), lang, voice: +$('voice').value.slice(4), steps: load > .75 ? 4 : load > .3 || ahead < 20 ? 5 : 8, pause: para ? .55 : last ? .22 : .08 });
+      return nat.worker.postMessage({ type: 'say', key, text: S[i].slice(o, end), lang, voice: +$('voice').value.split(':')[1], steps: load > .75 ? 4 : load > .3 || ahead < 20 ? 5 : 8, pause: para ? .35 : last ? .1 : 0 });
     }
     ahead += c.dur; if (end >= S[i].length) { i++; o = 0; } else o = end;
   }
@@ -652,12 +665,15 @@ function pickedVoice() { // look it up each time: iOS replaces its voice objects
 const natGroup = () => {
   if (!NAT_LANGS.includes(lang)) return [];
   const o = document.createElement('optgroup'); o.label = 'Natural voices';
-  o.append(...NAT_NAMES.map((n, i) => new Option(n + ' (natural)', 'nat:' + i))); return [o];
+  o.append(...NAT_NAMES.map((n, i) => new Option(n + ' (natural)', 'nat:' + i)));
+  if (lang !== 'en') return [o];
+  const b = document.createElement('optgroup'); b.label = 'British narrators (120 MB, once)';
+  b.append(...BRITISH.map((n, i) => new Option(n + ' (British)', 'brit:' + i))); return [o, b];
 };
 function choose(uri) { $('voice').value = uri; lastVoice = $('voice').value; showNat(); }
 function fillVoices(force) {
   const list = synth?.getVoices() || [], sig = lang + list.map(v => v.voiceURI).join();
-  if (!list.length) { if (force || !shownVoices) { $('voice').replaceChildren(...natGroup(), new Option('Default voice', ''), new Option('Siri voice…', 'siri')); shownVoices = 'none'; choose(NAT_LANGS.includes(lang) && (settings.natReady || /^nat:/.test(settings.voices[lang])) ? settings.voices[lang] || 'nat:0' : ''); } return; }
+  if (!list.length) { if (force || !shownVoices) { $('voice').replaceChildren(...natGroup(), new Option('Default voice', ''), new Option('Siri voice…', 'siri')); shownVoices = 'none'; choose(NAT_LANGS.includes(lang) && (settings.natReady || /^(nat|brit):/.test(settings.voices[lang])) ? settings.voices[lang] || 'nat:0' : ''); } return; }
   if (sig === shownVoices && !force) return;
   shownVoices = sig;
   voices = [...list].sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name));
@@ -822,7 +838,7 @@ $('install').hidden = asApp || !/iPhone|iPad/.test(navigator.userAgent);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 addEventListener('pagehide', () => { if (nat.state === 'loading') { delete settings.natTrying; saveSettings(); } }); // leaving early isn't a crash
 if (settings.natTrying > 1) { // the page died twice while starting the voices, so don't loop
-  delete settings.natTrying; settings.natReady = 0; for (const k in settings.voices) if (/^nat:/.test(settings.voices[k])) delete settings.voices[k];
+  delete settings.natTrying; settings.oneThread = 1; settings.natReady = 0; for (const k in settings.voices) if (/^(nat|brit):/.test(settings.voices[k])) delete settings.voices[k];
   saveSettings(); fillVoices(true); toast('The natural voices didn’t finish starting. Close other tabs, then try them again.');
 } else if (isNat()) loadNat();
 setTimeout(() => loadPdfJs().catch(() => {}), 800); // warm up so the first PDF opens quickly
