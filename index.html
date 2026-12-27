@@ -16,118 +16,277 @@
 @font-face{font-family:'Atkinson Hyperlegible';font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-0130,U+0132-0151,U+0154-024F,U+1E00-1EFF}
 @font-face{font-family:'Atkinson Hyperlegible';font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
 @font-face{font-family:'Atkinson Hyperlegible';font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-0130,U+0132-0151,U+0154-024F,U+1E00-1EFF}
-:root{color-scheme:light;--bg:#fff;--ink:#21122b;--soft:#6a5a74;--line:#e2dbe6;--field:#f5f1f7;--mark:#fff07a;--word:#ffd400;--word-ink:#21122b;--bar:#2f1540;--bar-ink:#fff;--bar-soft:#cdbbd8;--track:#5b3d70;--go:#ffe03a;--go-ink:#2f1540;--err:#a3123a}
-:root[data-look=dark]{color-scheme:dark;--bg:#150b1c;--ink:#efe7f3;--soft:#b3a2bf;--line:#3a2848;--field:#231430;--mark:#4b2f63;--word:#ffe03a;--word-ink:#21122b;--bar:#2b153a;--err:#ff9db5}
+
+:root{color-scheme:light;--bg:#fff;--ink:#1c1c1c;--soft:#6a6a6a;--line:#e4e4e4;--field:#efefef;--glass:rgb(255 255 255/.93);--edge:rgb(0 0 0/.14);--mark:#ffefa3;--word:#ffd21f;--word-ink:#1c1c1c;--err:#c0182b;--shade:0 6px 24px rgb(0 0 0/.1)}
+:root[data-look=dark]{color-scheme:dark;--bg:#101010;--ink:#f3f3f3;--soft:#a3a3a3;--line:#303030;--field:#262626;--glass:rgb(38 38 38/.94);--edge:rgb(255 255 255/.16);--mark:#4d4115;--err:#ff8a94;--shade:0 6px 24px rgb(0 0 0/.5)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden}
-body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 button,select,input,textarea{font:inherit;color:inherit}
-button,label.btn,select{touch-action:manipulation;cursor:pointer}
-button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,.btn:focus-within{outline:3px solid var(--word);outline-offset:2px}
-svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button,select,label{touch-action:manipulation;cursor:pointer}
+button{border:0;background:none;padding:0;text-align:start}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:3px solid var(--word);outline-offset:2px}
+svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.f{fill:currentColor;stroke:none}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);opacity:0}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;padding:0 20px;border-radius:27px;background:var(--ink);color:var(--bg);font-weight:600;position:relative}
+.big:active,.round:active{opacity:.75}
+.big.pale{background:var(--field);color:var(--ink)}
+.round{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--glass);box-shadow:0 0 0 1px var(--edge),0 2px 10px rgb(0 0 0/.06);flex:none}
+.note{font-size:15px;color:var(--soft)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script>
 (() => { // set light or dark before the first paint
   const root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)');
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem('reader-settings')) || {}; } catch {}
-  const apply = () => { if (!root.dataset.chosen) root.dataset.look = root.dataset.theme || (dark.matches ? 'dark' : 'light'); };
-  if (saved.look) { root.dataset.chosen = 1; root.dataset.look = saved.look; } else apply();
-  new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-  dark.onchange = apply;
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('reader-settings')) || {}; } catch {}
+  self.applyLook = look => { root.dataset.look = look || (dark.matches ? 'dark' : 'light'); };
+  applyLook(saved.look); dark.onchange = () => { let s = {}; try { s = JSON.parse(localStorage.getItem('reader-settings')) || {}; } catch {} applyLook(s.look); };
 })();
 </script>
 </head>
 <body>
 
 <style>
-header{display:flex;align-items:center;gap:2px;border-bottom:1px solid var(--line);padding:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 4px max(16px,env(safe-area-inset-left))}
-header h1{flex:1;margin:0;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header button{flex:none;min-width:44px;height:44px;border:0;border-radius:10px;background:none;display:grid;place-items:center;padding:0 6px;font-weight:700}
-header button:active{background:var(--field)}
-#open{padding:0 14px;margin-left:4px;background:var(--field)}
+#views{height:100%;overflow-y:auto;overscroll-behavior:contain;padding:max(18px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) calc(200px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+.view{max-width:640px;margin:0 auto}
+.head{display:flex;align-items:center;gap:10px;min-height:56px;margin-bottom:16px}
+.head h1{flex:1;font-size:35px;line-height:1.1;font-weight:600;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.view h2{font-size:21px;font-weight:600;letter-spacing:-.01em;margin:34px 0 14px}
+#install{padding:14px 16px;border-radius:16px;background:var(--mark);font-size:15px;margin-bottom:18px}
+.cover{display:block;width:64px;aspect-ratio:64/83;border-radius:10px;object-fit:cover;background:var(--field);box-shadow:0 1px 5px rgb(0 0 0/.18);flex:none;overflow:hidden}
+.cover.made{display:flex;align-items:flex-end;padding:7px;color:#fff;font-size:10px;line-height:1.15;font-weight:700;overflow-wrap:anywhere}
+#go{padding:18px;border-radius:24px;background:var(--field)}
+#go .bk{display:flex;gap:16px;align-items:center;width:100%;margin-bottom:16px}
+#go .cover{width:92px;border-radius:13px}
+#go strong{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:21px;line-height:1.2;font-weight:600}
+.bar{height:5px;border-radius:3px;background:var(--line);margin:12px 0 8px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--ink)}
+#recent{display:flex;gap:14px;overflow-x:auto;margin-inline:-20px;padding:4px 20px 10px;scrollbar-width:none}
+#recent button{flex:none;width:104px;display:flex;flex-direction:column;justify-content:flex-start;font-size:15px;line-height:1.25}
+#recent .cover{width:104px;border-radius:13px;margin-bottom:9px}
+#recent .made{font-size:14px;padding:10px}
+#recent span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.empty{padding:44px 10px;text-align:center;color:var(--soft)}
+.empty strong{display:block;color:var(--ink);font-size:21px;font-weight:600;margin-bottom:6px}
+.empty .big{margin-top:20px}
 </style>
-<header>
-  <h1 id="title">PDF Reader</h1>
-  <button id="smaller" aria-label="Smaller text" style="font-size:15px">A</button>
-  <button id="bigger" aria-label="Larger text" style="font-size:23px">A</button>
-  <button id="look" aria-label="Dark mode" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button>
-  <button id="open" aria-expanded="true" aria-controls="panel">Open</button>
-</header>
-
-<style>
-main{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:relative}
-#panel{background:var(--field);padding:22px max(16px,env(safe-area-inset-right)) 22px max(16px,env(safe-area-inset-left))}
-#install{margin:0;padding:14px 16px;background:var(--mark);line-height:1.4}
-body.plainview #install{display:none}
-#panel>*{max-width:640px;margin-inline:auto}
-#panel h2{margin-top:0;margin-bottom:14px;font-size:32px;line-height:1.08;letter-spacing:-.01em}
-.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;border:0;border-radius:14px;background:var(--bar);color:#fff;font-size:19px;font-weight:700;position:relative}
-.btn:active{opacity:.85}
-[data-look=dark] .btn,[data-look=dark] #lock button{background:var(--go);color:var(--go-ink)}
-.btn.plain,[data-look=dark] .btn.plain{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);min-height:48px;font-size:17px;margin-top:10px}
-.note{font-size:14px;color:var(--soft);margin-top:10px;margin-bottom:0}
-textarea{display:block;width:100%;height:150px;margin-top:10px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);font-size:17px;resize:vertical}
-#status{margin-top:14px}
-#status p{margin:0 0 8px}
-#status.bad p{color:var(--err);font-weight:700}
-progress{appearance:none;-webkit-appearance:none;display:block;width:100%;height:8px;border:0;border-radius:4px;overflow:hidden;background:var(--line)}
-progress::-webkit-progress-bar{background:var(--line)}
-progress::-webkit-progress-value{background:var(--word)}
-progress::-moz-progress-bar{background:var(--word)}
-#lock{display:flex;gap:8px}
-#lock input{flex:1;height:48px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
-#lock button{height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--bar);color:#fff;font-weight:700}
-</style>
-<main id="scroll">
-  <p id="install" hidden><strong>Add this to your Home Screen first.</strong> In Safari, tap Share, then Add to Home Screen, and keep Open as Web App on. Then open it from the new icon before you download voices, because the app keeps its own storage.</p>
-  <section id="panel" aria-label="Open something to read">
-    <h2>Listen to a PDF</h2>
-    <label class="btn"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v4h16v-4"/></svg>Choose a PDF<input class="sr" type="file" id="file" accept="application/pdf,.pdf"></label>
-    <button class="btn plain" id="pasteToggle" aria-expanded="false" aria-controls="paste">Paste text instead</button>
-    <div id="paste" hidden>
-      <textarea id="draft" aria-label="Text to read" placeholder="Paste or type text here"></textarea>
-      <button class="btn plain" id="usePaste">Read this text</button>
-    </div>
-    <div id="status" role="status" hidden>
-      <p id="msg"></p><progress id="prog" max="1" value="0" aria-label="Opening the PDF"></progress>
-      <form id="lock" hidden><input type="password" id="lockWord" aria-label="PDF password" autocomplete="off"><button>Unlock</button></form>
-    </div>
-    <p class="note">Your file is read on this phone and isn’t uploaded.</p>
+<main id="views">
+  <section class="view" id="v-home" aria-label="Home">
+    <div class="head"><h1>Home</h1><button class="round" id="prefs" aria-label="Text and appearance"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
+    <p id="install" hidden><strong>Add this to your Home Screen first.</strong> In Safari, tap Share, then Add to Home Screen, and keep Open as Web App on. Then open it from the new icon.</p>
+    <div id="homeEmpty" class="empty" hidden><strong>Nothing to read yet</strong>Bring in a PDF and it will be read aloud to you.<button class="big" data-import>Import a PDF</button></div>
+    <div id="go" hidden></div>
+    <div id="homeRecent" hidden><h2>Recently added</h2><div id="recent"></div></div>
+    <h2>Your voice</h2>
+    <div id="homeVoice"></div>
   </section>
 
 <style>
-article{max-width:700px;margin:0 auto;padding:22px max(20px,env(safe-area-inset-right)) 45vh max(20px,env(safe-area-inset-left));font-size:var(--size,22px);line-height:1.6;cursor:pointer;overflow-wrap:break-word}
+#find{flex:1;height:46px;border:0;border-radius:23px;background:var(--field);padding:0 18px;font-size:17px;-webkit-appearance:none}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -20px 26px;padding:2px 20px;scrollbar-width:none}
+.chips button{display:flex;align-items:center;gap:6px;flex:none;height:42px;padding:0 14px;border-radius:21px;background:var(--field);font-weight:500}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips svg{width:19px;height:19px}
+.rows{display:grid;gap:26px}
+.row{display:flex;align-items:center}
+.row>button:first-child{flex:1;display:flex;align-items:center;gap:15px}
+.row strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:18.5px;line-height:1.25;font-weight:500;letter-spacing:-.01em}
+.row small{display:block;margin-top:5px;font-size:16px;color:var(--soft)}
+.more{display:grid;place-items:center;width:44px;height:52px;margin-right:-12px;color:var(--soft)}
+.pile{position:relative;width:64px;height:83px;flex:none;display:grid;place-items:center;border-radius:12px;background:var(--field)}
+.pile .cover{position:absolute;width:44px;border-radius:7px;font-size:0}
+.pile .cover:nth-child(1){transform:translate(7px,-5px) rotate(6deg)}
+.pile .cover:last-child{transform:translate(-3px,3px) rotate(-3deg)}
+</style>
+  <section class="view" id="v-library" aria-label="Library" hidden>
+    <div class="head"><button class="round" id="colBack" aria-label="Back to collections" hidden><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><h1 id="libTitle">Library</h1><input id="find" type="search" placeholder="Search your library" aria-label="Search your library" autocomplete="off" hidden><button class="round" id="findBtn" aria-label="Search"><svg viewBox="0 0 24 24" stroke-width="2.4"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button><button class="round" id="libMenu" aria-label="More options"><svg class="f" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button></div>
+    <div class="chips" id="chips">
+      <button data-tab="saved" aria-pressed="true">Saved</button>
+      <button data-tab="cols" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>Collections</button>
+      <button data-tab="arch" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.4"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>Archive</button>
+    </div>
+    <div class="rows" id="rows"></div>
+  </section>
+
+<style>
+.vo{display:flex;align-items:center;gap:14px;width:100%;padding:9px 0}
+.vo>button:first-child{flex:1;display:flex;align-items:center;gap:14px}
+.vo strong{display:block;font-weight:500;font-size:18px}
+.vo small{display:block;font-size:15px;color:var(--soft)}
+.orb{width:48px;height:48px;border-radius:50%;flex:none;background:radial-gradient(circle at 68% 26%,hsl(calc(var(--h) + 40) 90% 82%),hsl(var(--h) 62% 56%) 45%,hsl(calc(var(--h) - 30) 60% 22%))}
+.vo[data-on] .orb{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink)}
+.demo{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--field);flex:none}
+.demo svg{width:18px;height:18px}
+.tick{color:var(--ink)}
+.vh{margin:26px 0 6px!important}
+.vh+.note{margin-bottom:8px}
+#voiceMore{position:relative;margin-top:10px}
+#voice,.pick{appearance:none;-webkit-appearance:none;width:100%;height:50px;border:0;border-radius:15px;padding:0 40px 0 16px;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='gray' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 16px center;text-overflow:ellipsis}
+.wait{padding:12px 16px;border-radius:15px;background:var(--field);font-size:15px;margin:8px 0}
+progress{appearance:none;-webkit-appearance:none;display:block;width:100%;height:5px;border:0;border-radius:3px;overflow:hidden;background:var(--line);margin-top:8px}
+progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:var(--ink)}progress::-moz-progress-bar{background:var(--ink)}
+</style>
+  <section class="view" id="v-voices" aria-label="Voices" hidden>
+    <div class="head"><h1>Voices</h1></div>
+    <div id="voiceHome"><div id="voiceList">
+      <div class="wait" id="natWait" role="status" hidden><span id="natMsg"></span><progress id="natProg" max="1" value="0" aria-label="Loading the voice"></progress></div>
+      <div id="voRows"></div>
+      <h2 class="vh">iPhone voices</h2><p class="note">Built in, so there’s nothing to download, but they sound more robotic.</p>
+      <div id="voiceMore"><select id="voice" aria-label="All voices"><option value="">Loading voices…</option></select></div>
+    </div></div>
+  </section>
+</main>
+
+<style>
+#dock{position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(14px,calc(env(safe-area-inset-bottom) - 8px));max-width:560px;margin:0 auto;display:grid;gap:9px}
+#mini,#tabs{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 0 0 1px var(--edge),var(--shade)}
+#mini{display:flex;align-items:center;gap:6px;border-radius:20px;padding:8px 8px 8px 10px}
+#miniOpen{flex:1;display:flex;align-items:center;gap:12px}
+#mini .cover{width:34px;border-radius:6px;font-size:0}
+#mini strong{display:block;font-weight:500;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mini small{display:block;color:var(--soft);font-size:14px}
+#miniPlay{display:grid;place-items:center;width:46px;height:46px}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);border-radius:34px;padding:5px}
+#tabs button{display:grid;justify-items:center;gap:4px;padding:8px 0 7px;border-radius:29px;font-size:13px;font-weight:500}
+#tabs button[aria-current=page]{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+#tabs svg{width:26px;height:26px}
+#toast{position:fixed;z-index:30;left:16px;right:16px;bottom:calc(190px + env(safe-area-inset-bottom));max-width:520px;margin:auto;padding:13px 18px;border-radius:16px;background:var(--ink);color:var(--bg);font-size:16px}
+</style>
+<div id="dock">
+  <div id="mini" hidden><button id="miniOpen"><span id="miniCover"></span><span><strong id="miniTitle"></strong><small id="miniSub"></small></span></button><button id="miniPlay" aria-label="Play"><svg class="f" viewBox="0 0 24 24" style="width:30px;height:30px"><path id="miniIcon" d="M8 5v14l11-7Z"/></svg></button></div>
+  <nav id="tabs" aria-label="Main">
+    <button data-view="home" aria-current="page"><svg class="f" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10.7 1.9a2.2 2.2 0 0 1 2.6 0l7 5.2c.5.4.9 1 .9 1.7v10.4c0 1.3-1 2.3-2.3 2.3H5.1a2.3 2.3 0 0 1-2.3-2.3V8.8c0-.7.3-1.3.9-1.7ZM8 15.6a1.1 1.1 0 0 0 0 2.2h8a1.1 1.1 0 0 0 0-2.2Z"/></svg>Home</button>
+    <button data-import><svg class="f" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1.6a10.4 10.4 0 1 0 0 20.8 10.4 10.4 0 0 0 0-20.8Zm1.2 5.5a1.2 1.2 0 0 0-2.4 0v3.7H7.1a1.2 1.2 0 0 0 0 2.4h3.7v3.7a1.2 1.2 0 0 0 2.4 0v-3.7h3.7a1.2 1.2 0 0 0 0-2.4h-3.7Z"/></svg>Import</button>
+    <button data-view="library"><svg class="f" viewBox="0 0 24 24"><rect x="5" y="2.2" width="14" height="2.3" rx="1.1"/><rect x="4" y="6.6" width="16" height="2.3" rx="1.1"/><path d="M4.4 11h15.2c1.3 0 2.200 1.200 1.900 2.500l-1.500 6.200a2.500 2.500 0 0 1-2.400 1.900H6.400a2.500 2.500 0 0 1-2.400-1.900l-1.500-6.200C2.200 12.200 3.100 11 4.400 11Z"/></svg>Library</button>
+    <button data-view="voices"><svg class="f" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1.600a10.400 10.400 0 1 0 0 20.800 10.400 10.400 0 0 0 0-20.800ZM6.200 10.200a.9.9 0 0 1 1.800 0v3.600a.9.900 0 0 1-1.800 0Zm3.300-2.900a.9.900 0 0 1 1.800 0v9.400a.9.900 0 0 1-1.800 0Zm3.300 1.900a.9.900 0 0 1 1.800 0v5.600a.9.900 0 0 1-1.800 0Zm3.200 1a.9.900 0 0 1 1.800 0v3.600a.9.900 0 0 1-1.800 0Z"/></svg>Voices</button>
+  </nav>
+</div>
+
+<style>
+#reader{position:fixed;inset:0;z-index:10;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--bg)}
+#reader header{display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+#title{flex:1;text-align:center;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reader header button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;font-weight:600;font-size:19px}
+#reader header button:active{background:var(--field)}
+#scroll{overflow-y:auto;overscroll-behavior:contain;position:relative}
+article{max-width:700px;margin:0 auto;padding:14px max(22px,env(safe-area-inset-right)) 45vh max(22px,env(safe-area-inset-left));font-family:"Atkinson Hyperlegible",-apple-system,sans-serif;font-size:var(--size,22px);line-height:1.6;cursor:pointer;overflow-wrap:break-word}
 article p{margin:0 0 .95em}
 article h3{margin:1.3em 0 .5em;font-size:1.22em;line-height:1.3}
 article h3:first-child{margin-top:0}
 .s{border-radius:.25em;-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:.1em 0}
 .s.on{background:var(--mark);box-shadow:-.14em 0 0 var(--mark),.14em 0 0 var(--mark)}
 ::highlight(word){background-color:var(--word);color:var(--word-ink)}
+#reader footer{position:relative;padding:6px max(20px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));border-top:1px solid var(--line)}
+.in{max-width:560px;margin:0 auto}
+#where{display:flex;justify-content:space-between;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums;margin:-7px 0 6px}
+.keys{display:flex;align-items:center;justify-content:space-between}
+.keys button{width:54px;height:54px;border-radius:50%;display:grid;place-items:center}
+.keys svg{width:32px;height:32px}
+.keys button:active{background:var(--field)}
+.keys #play{width:70px;height:70px;background:var(--ink);color:var(--bg)}
+.keys #play:active{opacity:.8}
+.keys #play svg{width:36px;height:36px}
+#speed{font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+#readerVoice .orb{width:36px;height:36px}
+#nat{font-size:14px;color:var(--soft);padding:8px 0 2px}
+#nat progress{margin:6px 0 4px}
+input[type=range]{appearance:none;-webkit-appearance:none;display:block;width:100%;height:36px;margin:0;background:none;touch-action:pan-y;--p:0%}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(90deg,var(--ink) var(--p),var(--line) var(--p))}
+input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:5px;border-radius:3px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6.500px;border-radius:50%;background:var(--ink)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--ink)}
+#back{position:absolute;left:50%;bottom:calc(100% + 12px);transform:translateX(-50%);min-height:44px;padding:0 18px;border-radius:22px;background:var(--ink);color:var(--bg);font-size:16px;font-weight:600;white-space:nowrap}
+@media(max-height:480px){#where{display:none}.keys #play{width:54px;height:54px}}
 </style>
-  <article id="doc" lang="en" aria-label="Text"></article>
-</main>
+<section id="reader" aria-label="Reader" hidden>
+  <header><button id="close" aria-label="Close the reader"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button><div id="title"></div><button id="aa" aria-label="Text and appearance">Aa</button></header>
+  <div id="scroll"><article id="doc" lang="en" aria-label="Text"></article></div>
+  <footer><button id="back" hidden>Back to current sentence</button><div class="in">
+    <div id="nat" role="status" hidden><span id="natMsg2"></span><progress id="natProg2" max="1" value="0" aria-label="Loading the voice"></progress></div>
+    <input type="range" id="seek" min="0" max="1" value="0" aria-label="Place in the book">
+    <div id="where"><span id="count"></span><span id="left"></span></div>
+    <div class="keys">
+      <button id="speed" aria-label="Reading speed">1x</button>
+      <button id="prev" aria-label="Back one sentence"><svg class="f" viewBox="0 0 24 24"><path d="M19 5.500v13a.8.8 0 0 1-1.300.6L9 12.700a.9.900 0 0 1 0-1.400l8.700-6.400a.8.8 0 0 1 1.300.6Z"/><rect x="4.500" y="5" width="2.400" height="14" rx="1.200"/></svg></button>
+      <button id="play" aria-label="Play"><svg class="f" viewBox="0 0 24 24"><path id="playIcon" d="M8 5v14l11-7Z"/></svg></button>
+      <button id="next" aria-label="Forward one sentence"><svg class="f" viewBox="0 0 24 24"><path d="M5 5.500v13a.8.8 0 0 0 1.300.6L15 12.700a.9.900 0 0 0 0-1.400L6.300 4.900A.8.8 0 0 0 5 5.500Z"/><rect x="17.100" y="5" width="2.400" height="14" rx="1.200"/></svg></button>
+      <button id="readerVoice" aria-label="Change voice"><span class="orb"></span></button>
+    </div>
+  </div></footer>
+</section>
+<div id="toast" role="alert" hidden></div>
 
 <style>
-#siri{position:fixed;inset:0;z-index:5;overflow-y:auto;background:var(--bg);padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+dialog{position:fixed;inset:auto 0 0;width:100%;max-width:560px;max-height:86%;margin:0 auto;border:0;border-radius:28px 28px 0 0;padding:0 22px max(24px,env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);overflow-y:auto;overscroll-behavior:contain}
+dialog[open]{animation:rise .22s ease-out}
+dialog::backdrop{background:rgb(0 0 0/.42)}
+@keyframes rise{from{transform:translateY(100%)}}
+.grab{position:sticky;top:0;z-index:2;display:block;width:100%;height:30px;background:var(--bg)}
+.grab::before{content:"";display:block;width:48px;height:5px;margin:0 auto;border-radius:3px;background:var(--line)}
+dialog h2{margin:2px 0 16px;font-size:26px;line-height:1.15;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#sheet input{height:44px}
+#sheet input::-webkit-slider-thumb{width:28px;height:28px;margin-top:-11.500px}
+#marks{position:relative;height:22px;margin:0 14px;font-size:15px;color:var(--soft)}
+#marks span{position:absolute;transform:translateX(-50%)}
+#quick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:24px 0 26px}
+#quick button{aspect-ratio:1;border-radius:50%;background:var(--field);font-size:16px;font-weight:600;text-align:center}
+#quick button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink)}
+#importSheet .big{margin-bottom:10px}
+textarea{display:block;width:100%;height:150px;margin:6px 0 10px;padding:14px;border:0;border-radius:18px;background:var(--field);resize:vertical}
+#status{margin:6px 0 14px}
+#status.bad p{color:var(--err);font-weight:600}
+#lock,#ask{display:flex;gap:10px;margin-top:10px}
+#lock input,#ask input{flex:1;height:52px;padding:0 18px;border:0;border-radius:26px;background:var(--field)}
+#lock button,#ask button{height:52px;padding:0 22px;border-radius:26px;background:var(--ink);color:var(--bg);font-weight:600}
+.acts button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:54px;border-top:1px solid var(--line);font-size:18px}
+.acts button:first-child{border:0}
+.acts .bad{color:var(--err)}
+.pair{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
+.pair>div{display:flex;gap:4px;padding:4px;border-radius:24px;background:var(--field)}
+.pair button{min-width:58px;height:40px;padding:0 14px;border-radius:20px;text-align:center;font-weight:500}
+.pair button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 5px rgb(0 0 0/.16)}
+</style>
+<dialog id="sheet" aria-labelledby="speedTitle"><button class="grab" aria-label="Close without saving"></button>
+  <h2 id="speedTitle">Reading speed: 1x</h2>
+  <input type="range" id="rate" min="0.5" max="4" step="0.05" value="1" aria-label="Reading speed">
+  <div id="marks" aria-hidden="true"><span style="left:0">0.5x</span><span style="left:14.3%">1x</span><span style="left:42.9%">2x</span><span style="left:71.4%">3x</span><span style="left:100%">4x</span></div>
+  <div id="quick"><button data-v="0.5">0.5x</button><button data-v="0.75">0.75x</button><button data-v="1">1.0x</button><button data-v="1.5">1.5x</button><button data-v="2">2.0x</button></div>
+  <button class="big" id="saveSpeed">Save settings</button>
+</dialog>
+<dialog id="importSheet" aria-labelledby="impTitle"><button class="grab" aria-label="Close"></button>
+  <h2 id="impTitle">Import</h2>
+  <div id="status" role="status" hidden><p id="msg"></p><progress id="prog" max="1" value="0" aria-label="Opening the PDF"></progress>
+    <form id="lock" hidden><input type="password" id="lockWord" aria-label="PDF password" placeholder="Password" autocomplete="off"><button>Unlock</button></form></div>
+  <div id="ways"><label class="big">Choose PDFs<input class="sr" type="file" id="file" accept="application/pdf,.pdf" multiple></label>
+  <button class="big pale" id="pasteToggle">Paste text</button>
+  <div id="paste" hidden><textarea id="draft" aria-label="Text to read" placeholder="Paste or type text here"></textarea><button class="big" id="usePaste">Save and read</button></div>
+  <p class="note" style="text-align:center">Your files stay on this phone.</p></div>
+</dialog>
+<dialog id="menu" aria-labelledby="menuTitle"><button class="grab" aria-label="Close"></button><h2 id="menuTitle"></h2><form id="ask" hidden><input id="askText" autocomplete="off" maxlength="120"><button>Save</button></form><div class="acts" id="acts"></div></dialog>
+<dialog id="voiceSheet" aria-label="Choose a voice"><button class="grab" aria-label="Close"></button><h2>Choose a voice</h2><div id="voiceSlot"></div></dialog>
+<dialog id="textSheet" aria-label="Text and appearance"><button class="grab" aria-label="Close"></button><h2>Text and appearance</h2>
+  <div class="pair"><span>Text size</span><div><button id="smaller" aria-label="Smaller text" style="font-size:15px">A</button><button id="bigger" aria-label="Larger text" style="font-size:22px">A</button></div></div>
+  <div class="pair"><span>Theme</span><div id="looks"><button data-l="">Auto</button><button data-l="light">Light</button><button data-l="dark">Dark</button></div></div>
+</dialog>
+
+<style>
+#siri{position:fixed;inset:0;z-index:20;overflow-y:auto;background:var(--bg);padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
 #siri>*{max-width:600px;margin-inline:auto}
-#siri h2{margin-top:4px;margin-bottom:10px;font-size:32px;line-height:1.08}
-#siri h3{margin-top:26px;margin-bottom:6px;font-size:20px;line-height:1.25}
-#siri p{margin-top:0;margin-bottom:10px}
-#siri ol{margin-top:0;margin-bottom:14px;padding-left:1.4em}
-#siri li{margin-bottom:6px}
-#siri .btn{margin-top:10px}
-body.plainview{display:block}
-body.plainview>:not(main,#leave){display:none!important}
+#siri h2{margin-top:4px;margin-bottom:10px;font-size:30px;line-height:1.1}
+#siri h3{margin-top:26px;margin-bottom:6px;font-size:20px}
+#siri ol{margin-top:0;margin-bottom:14px;padding-left:1.4em}#siri li{margin-bottom:6px}#siri .big{margin-top:10px}
 body.plainview,html.plainview{height:auto;overflow:visible}
-body.plainview main{overflow:visible}
-body.plainview #panel{display:none}
+body.plainview>:not(#reader,#leave){display:none!important}
+body.plainview #reader{position:static;display:block}
+body.plainview #reader>:not(#scroll){display:none}
+body.plainview #scroll{overflow:visible}
 body.plainview article{padding-top:max(24px,env(safe-area-inset-top));padding-bottom:120px;cursor:auto}
 body.plainview .s.on{background:none;box-shadow:none}
-#leave{display:none;position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));min-height:48px;padding:0 20px;border:0;border-radius:24px;background:var(--bar);color:#fff;font-weight:700}
+#leave{display:none;position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));min-height:48px;padding:0 22px;border-radius:24px;background:var(--ink);color:var(--bg);font-weight:600}
 body.plainview #leave{display:block}
 </style>
 <section id="siri" role="dialog" aria-modal="true" aria-labelledby="siriTitle" hidden>
@@ -139,92 +298,17 @@ body.plainview #leave{display:block}
     <li>Tap the button below. It shows only your text, starting at your current paragraph.</li>
     <li>Swipe down from the top edge with two fingers.</li>
   </ol>
-  <button class="btn" id="plainGo">Show the text for Siri</button>
+  <button class="big" id="plainGo">Show the text for Siri</button>
   <h3>If that stops early, use Shortcuts</h3>
   <ol>
     <li>Once only: in the Shortcuts app, make a shortcut with Get Clipboard followed by Speak Text. Expand Speak Text and pick a Siri voice if your iPhone lists one.</li>
     <li>Copy the text here, then run the shortcut.</li>
   </ol>
-  <button class="btn plain" id="copyAll">Copy text from here to the end</button>
+  <button class="big pale" id="copyAll">Copy text from here to the end</button>
   <p class="note" id="copied" role="status"></p>
-  <button class="btn plain" id="siriClose">Back to the reader</button>
+  <button class="big pale" id="siriClose">Back to the reader</button>
 </section>
 <button id="leave" aria-hidden="true" tabindex="-1">Done</button>
-
-<style>
-footer{position:relative;background:var(--bar);color:var(--bar-ink);padding:10px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-.in{max-width:640px;margin:0 auto;display:grid;gap:6px 14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-#where,.keys,#nat{grid-column:1/-1}
-#natGet{display:block;width:100%;min-height:52px;padding:7px 14px;border:0;border-radius:12px;background:var(--track);color:var(--bar-ink);text-align:left;line-height:1.3}
-#natGet strong{display:block}#natGet span,#natWait{font-size:14px}
-#natWait progress{margin:5px 0 4px;background:var(--track)}#natWait progress::-webkit-progress-bar{background:var(--track)}
-#where{display:flex;justify-content:space-between;font-size:14px;color:var(--bar-soft);font-variant-numeric:tabular-nums}
-.keys{display:flex;align-items:center;justify-content:center;gap:26px}
-.keys button{width:56px;height:56px;border:0;border-radius:50%;background:none;display:grid;place-items:center}
-.keys button:active{background:var(--track)}
-.keys #play{width:70px;height:70px;background:var(--go);color:var(--go-ink)}
-.keys #play:active{transform:scale(.95);background:var(--go)}
-.keys svg{fill:currentColor}
-.ctl{font-size:14px;color:var(--bar-soft)}
-.ctl span{display:flex;justify-content:space-between}
-#speed{width:100%;height:44px;border:0;border-radius:10px;background:var(--track);color:var(--bar-ink);font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
-.ctl select{appearance:none;-webkit-appearance:none;width:100%;height:44px;padding:0 32px 0 12px;border:0;border-radius:10px;color:var(--bar-ink);font-size:16px;text-overflow:ellipsis;background:var(--track) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center}
-.ctl option,.ctl optgroup{color:#21122b;background:#fff}
-input[type=range]{appearance:none;-webkit-appearance:none;display:block;width:100%;height:44px;margin:0;background:none;touch-action:pan-y}
-input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--track)}
-input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--track)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:#fff}
-input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff}
-#back{position:absolute;left:50%;bottom:calc(100% + 12px);transform:translateX(-50%);min-height:44px;padding:0 18px;border:0;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:700;white-space:nowrap}
-#toast{position:absolute;left:16px;right:16px;bottom:calc(100% + 12px);max-width:560px;margin:auto;padding:12px 16px;border-radius:12px;background:var(--ink);color:var(--bg)}
-@media(max-height:480px){.in{max-width:none;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center}#where{display:none}.keys{grid-column:2;grid-row:1;gap:8px}.keys #play{width:56px;height:56px}}
-</style>
-<footer>
-  <button id="back" hidden>Back to current sentence</button>
-  <div id="toast" role="alert" hidden></div>
-  <div class="in">
-    <div id="nat" hidden><button id="natGet"><strong>Get natural voices</strong><span>Free. One 155 MB download, best on Wi-Fi.</span></button>
-      <div id="natWait" role="status" hidden><span id="natMsg"></span><progress id="natProg" max="1" value="0" aria-label="Getting natural voices"></progress></div></div>
-    <div id="where"><span id="count"></span><span id="left"></span></div>
-    <div class="keys">
-      <button id="prev" aria-label="Back one sentence"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M19 5v14L8 12ZM5 5v14"/></svg></button>
-      <button id="play" aria-label="Play"><svg width="34" height="34" viewBox="0 0 24 24"><path id="playIcon" d="M8 5v14l11-7Z"/></svg></button>
-      <button id="next" aria-label="Forward one sentence"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M5 5v14l11-7ZM19 5v14"/></svg></button>
-    </div>
-    <div class="ctl"><span id="speedLabel">Speed</span><button id="speed" aria-haspopup="dialog" aria-labelledby="speedLabel speed">1x</button></div>
-    <div class="ctl"><label for="voice">Voice</label><select id="voice"><option value="">Loading voices…</option></select></div>
-  </div>
-</footer>
-
-<style>
-#sheet{position:fixed;inset:auto 0 0;width:100%;max-width:560px;margin:0 auto;border:0;border-radius:28px 28px 0 0;padding:10px 22px max(24px,env(safe-area-inset-bottom));background:var(--bg);color:var(--ink)}
-#sheet[open]{animation:rise .22s ease-out}
-#sheet::backdrop{background:rgb(20 8 28/.5)}
-@keyframes rise{from{transform:translateY(100%)}}
-#grab{display:block;width:100%;height:28px;border:0;background:none;padding:0}
-#grab::before{content:"";display:block;width:56px;height:5px;margin:0 auto;border-radius:3px;background:var(--line)}
-#sheet h2{margin:4px 0 14px;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
-#sheet input{--p:14.3%;accent-color:var(--ink)}
-#sheet input::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--ink) var(--p),var(--line) var(--p))}
-#sheet input::-moz-range-track{background:var(--line)}
-#sheet input::-moz-range-progress{height:6px;border-radius:3px;background:var(--ink)}
-#sheet input::-webkit-slider-thumb{background:var(--ink)}
-#sheet input::-moz-range-thumb{background:var(--ink)}
-#marks{position:relative;height:22px;margin:0 14px;font-size:15px;color:var(--soft)}
-#marks span{position:absolute;transform:translateX(-50%)}
-#quick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:26px 0 28px}
-#quick button{aspect-ratio:1;border:0;border-radius:50%;padding:0;background:var(--field);font-size:16px;font-weight:700}
-#quick button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink)}
-#sheet .btn{border-radius:29px}
-</style>
-<dialog id="sheet" aria-labelledby="speedTitle">
-  <button id="grab" aria-label="Close without saving"></button>
-  <h2 id="speedTitle">Reading speed: 1x</h2>
-  <input type="range" id="rate" min="0.5" max="4" step="0.05" value="1" aria-label="Reading speed">
-  <div id="marks" aria-hidden="true"><span style="left:0">0.5x</span><span style="left:14.3%">1x</span><span style="left:42.9%">2x</span><span style="left:71.4%">3x</span><span style="left:100%">4x</span></div>
-  <div id="quick"><button data-v="0.5">0.5x</button><button data-v="0.75">0.75x</button><button data-v="1">1.0x</button><button data-v="1.5">1.5x</button><button data-v="2">2.0x</button></div>
-  <button class="btn" id="saveSpeed">Save settings</button>
-</dialog>
 
 <script>
 {
@@ -236,12 +320,7 @@ const store = {
 const settings = Object.assign({ size: 22, rate: 1, voices: {} }, store.get('reader-settings'));
 const saveSettings = () => store.set('reader-settings', settings);
 
-/* The open book lives in IndexedDB, which has room for very long ones. */
-const books = new Promise(ok => { try { const q = indexedDB.open('reader-book', 1); q.onupgradeneeded = () => q.result.createObjectStore('b'); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch { ok(null); } });
-const book = async (mode, fn) => { const d = await books; if (!d) return null; return new Promise(ok => { try { const q = fn(d.transaction('b', mode).objectStore('b')); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch { ok(null); } }); };
-const places = store.get('reader-places') || {}; let bookId = '';
-const idOf = d => d.title + '|' + d.paras.length + '|' + d.paras.reduce((n, p) => n + p.t.length, 0);
-
+let book = null;
 /* ---------- Text clean-up ---------- */
 const LIGATURES = { 'ﬀ': 'ff', 'ﬁ': 'fi', 'ﬂ': 'fl', 'ﬃ': 'ffi', 'ﬄ': 'ffl', 'ﬅ': 'st', 'ﬆ': 'st' };
 const tidy = s => s.replace(/[ﬀ-ﬆ]/g, c => LIGATURES[c] || c).replace(/[\u0000-\u0008\u000b-\u001f\u200b\ufeff]/g, '').replace(/[\s\u00a0]+/g, ' ').trim();
@@ -393,19 +472,8 @@ function show(d, pos = 0) {
   for (let i = S.length - 1; i >= 0; i--) ahead[i] = ahead[i + 1] + S[i].length + 6;
   $('title').textContent = d.title;
   cur = Math.min(Math.max(0, pos | 0), S.length - 1); off = 0;
-  fillVoices(true); mark(false);
+  $('seek').max = Math.max(1, S.length - 1); fillVoices(true); mark(false);
 }
-function openDoc(d) {
-  d.lang = detectLang(d.paras);
-  book('readwrite', b => b.put(d, 'open')); bookId = idOf(d);
-  const at = places[bookId] || 0; // a book you've opened before picks up where you stopped
-  show(d, at); setPanel(false); scroll.scrollTop = 0; if (at) requestAnimationFrame(() => toCurrent(true));
-}
-function setPanel(on) {
-  $('panel').hidden = !on; $('open').setAttribute('aria-expanded', on);
-  if (on) scroll.scrollTop = 0;
-}
-
 /* ---------- Highlight and scroll ---------- */
 let follow = true, lastOn = null;
 const canWord = !!(self.CSS?.highlights && self.Highlight);
@@ -414,14 +482,11 @@ function mark(move = true) {
   lastOn = spans[cur]; if (!lastOn) return;
   lastOn.classList.add('on'); lastOn.setAttribute('aria-current', 'true');
   if (canWord) CSS.highlights.delete('word');
-  $('count').textContent = pageCount && pageOf[cur] ? `Page ${pageOf[cur]} of ${pageCount}` : `Sentence ${cur + 1} of ${S.length}`; showLeft();
-  if (bookId) { places[bookId] = cur; store.set('reader-places', places); }
+  $('count').textContent = placeName(cur); $('seek').value = cur; drawSeek(cur); showLeft();
+  if (book) { if (cur) book.done = 0; book.sent = cur; if (!book.done) book.left = ahead[cur]; saveBook(book); if (!$('mini').hidden) $('miniSub').textContent = facts(book); }
   if (move && follow) toCurrent();
 }
-function showLeft() {
-  const min = Math.ceil((ahead[cur] || 0) / (14.5 * settings.rate) / 60);
-  $('left').textContent = min < 60 ? `About ${min} min left` : `About ${Math.floor(min / 60)} h ${min % 60} min left`;
-}
+function showLeft() { $('left').textContent = time(ahead[cur] || 0); }
 function toCurrent(force) {
   const r = spans[cur]?.getClientRects()[0], box = scroll.getBoundingClientRect(); if (!r) return;
   const end = spans[cur].getBoundingClientRect().bottom, top = r.top - box.top;
@@ -512,24 +577,25 @@ async function stayAwake(on) { // the page must stay on screen for iOS to keep t
 }
 function setPlaying(on) {
   playing = on;
-  $('playIcon').setAttribute('d', on ? 'M7 5h3v14H7ZM14 5h3v14h-3Z' : 'M8 5v14l11-7Z');
-  $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+  for (const i of ['playIcon', 'miniIcon']) $(i).setAttribute('d', on ? PAUSE : PLAY);
+  for (const i of ['play', 'miniPlay']) $(i).setAttribute('aria-label', on ? 'Pause' : 'Play');
+  if (view === 'home' && $('reader').hidden) drawHome();
   stayAwake(on && !isNat());
   if (!on) $('back').hidden = true;
 }
 function play() {
   if (!synth && !isNat()) return toast('This browser can’t speak text. Open the page in Safari.');
-  if (!S.length) return;
+  if (!S.length) return; stopDemo();
   tries = fails = 0; skipVoice = false; $('toast').hidden = true;
   setPlaying(true); setFollow(true);
   if (!voices.length) fillVoices();
   speak(); mark();
 }
-function pause() { gen++; clearTimeout(timer); setPlaying(false); audio.pause(); synth?.cancel(); }
+function pause() { gen++; clearTimeout(timer); setPlaying(false); audio.pause(); synth?.cancel(); if (S.length) showLeft(); }
 function stop() { pause(); off = 0; }
-function finish() { gen++; setPlaying(false); audio.pause(); cur = 0; off = 0; mark(false); toast('Finished. Press play to start again.'); }
+function finish() { gen++; setPlaying(false); audio.pause(); cur = 0; off = 0; if (book) { book.done = 1; book.left = 0; } mark(false); render(); toast('Finished. Press play to start again.'); }
 function jump(i, start) {
-  cur = Math.min(Math.max(0, i), S.length - 1); off = 0; tries = 0;
+  if (!S.length) return; cur = Math.min(Math.max(0, i), S.length - 1); off = 0; tries = 0;
   if (start && !playing) return play();
   setFollow(true); if (playing) speak(); mark();
 }
@@ -547,7 +613,7 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('pagehide', () => synth?.cancel());
 document.addEventListener('keydown', e => {
-  if (e.target.closest('input,textarea,select,button') || !$('siri').hidden || document.body.classList.contains('plainview')) return;
+  if (e.target.closest('input,textarea,select,button') || $('reader').hidden || !$('siri').hidden || document.body.classList.contains('plainview')) return;
   if (e.key === ' ') { e.preventDefault(); $('play').click(); }
   if (e.key === 'ArrowLeft') $('prev').click();
   if (e.key === 'ArrowRight') $('next').click();
@@ -568,17 +634,15 @@ const SILENCE = (() => { // half a second of nothing, looped while the next word
   return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
 })();
 
-function showNat() {
-  const loading = nat.state === 'loading';
-  $('nat').hidden = !(loading || (nat.state !== 'ready' && NAT_LANGS.includes(lang) && !settings.natReady && !isNat()));
-  $('natGet').hidden = loading; $('natWait').hidden = !loading;
-}
+function showNat() { $('nat').hidden = $('natWait').hidden = nat.state !== 'loading'; if (view === 'home') drawHome(); drawVoices(); }
+function natNote(text, value) { for (const [m, p] of [['natMsg', 'natProg'], ['natMsg2', 'natProg2']]) { $(m).textContent = text; $(p).value = value; } }
+function prime() { audio.loop = true; if (audio.src !== SILENCE) { nat.now = null; audio.src = SILENCE; } audio.play().catch(() => {}); }
 function loadNat() {
   const engine = engineOf($('voice').value);
   if (nat.engine === engine && (nat.state === 'loading' || nat.state === 'ready')) return;
   nat.worker?.terminate(); nat.engine = engine; nat.busy = false; nat.job = null; nat.speed = engine === 'brit' ? .8 : .5; nat.warned = 0; // one model in memory at a time
   nat.state = 'loading'; settings.natTrying = (settings.natTrying || 0) + 1; saveSettings(); // left set if the phone runs out of memory and reloads the page
-  $('natProg').value = 0; $('natMsg').textContent = 'Loading the voice'; showNat();
+  natNote('Loading ' + voiceNow().name, 0); showNat();
   const fail = why => {
     nat.worker?.terminate(); nat.worker = null; nat.state = 'off'; nat.busy = false; delete settings.natTrying;
     if (engine === 'brit' && !settings.oneThread) { settings.oneThread = 1; saveSettings(); console.warn(why); return loadNat(); } // try again the simple way
@@ -592,7 +656,7 @@ function loadNat() {
   w.onmessage = ({ data: m }) => {
     if (w !== nat.worker) return; // a voice we've switched away from
     if (m.type === 'failed') return fail(m.message);
-    if (m.type === 'progress') { $('natProg').value = m.value; $('natMsg').textContent = m.value < .995 ? `Loading the voice, ${Math.floor(m.value * 100)}%` : 'Starting the voice'; return; }
+    if (m.type === 'progress') { natNote(m.value < .995 ? `Loading ${voiceNow().name}, ${Math.floor(m.value * 100)}%` : `Starting ${voiceNow().name}`, m.value); return; }
     if (m.type === 'ready') { nat.state = 'ready'; if (engine === 'nat') settings.natReady = 1; delete settings.natTrying; saveSettings(); showNat(); return pump(); }
     // a finished clip
     nat.busy = false; const job = nat.job;
@@ -622,7 +686,7 @@ function natSpeak(ranDry) {
   if (c?.skip) return advance(c.end);
   if (nat.now === k && !audio.ended) sound(); // resume mid-sentence
   else if (c) { nat.now = k; audio.loop = false; audio.src = c.url; sound(); showLeft(); media(); }
-  else { nat.now = null; audio.loop = true; if (audio.src !== SILENCE) audio.src = SILENCE; sound(); $('left').textContent = 'Getting the voice ready…'; }
+  else { nat.now = null; audio.loop = true; if (audio.src !== SILENCE) audio.src = SILENCE; sound(); $('left').textContent = ranDry ? 'Catching up…' : 'Getting ready…'; }
   if (nat.state === 'ready') pump(); else loadNat();
 }
 function pump() { // make the first missing clip, up to about three minutes ahead
@@ -646,11 +710,10 @@ audio.onerror = () => { if (!playing || !nat.now) return; const k = nat.now; nat
 audio.onpause = () => { if (playing && isNat() && !audio.ended && !document.hidden) setPlaying(false); }; // headphones out, a call
 function media() { // lock screen controls
   try {
-    const m = navigator.mediaSession; m.metadata = new MediaMetadata({ title: $('title').textContent, artist: 'PDF Reader' });
+    const m = navigator.mediaSession; m.metadata = new MediaMetadata({ title: $('title').textContent, artist: 'PDF Reader', artwork: book && covers.get(book.id) ? [{ src: covers.get(book.id), sizes: '320x414', type: 'image/jpeg' }] : [{ src: 'icons/512.png', sizes: '512x512', type: 'image/png' }] });
     for (const [a, f] of [['play', play], ['pause', pause], ['previoustrack', () => jump(cur - 1)], ['nexttrack', () => jump(cur + 1)]]) m.setActionHandler(a, f);
   } catch {}
 }
-$('natGet').onclick = () => { navigator.storage?.persist?.().catch(() => {}); settings.voices[lang] = 'nat:0'; saveSettings(); choose('nat:0'); off = 0; loadNat(); if (playing) speak(); };
 
 /* ---------- Speed and voice ---------- */
 let lastVoice = '', voices = [], shownVoices = '', skipVoice = false;
@@ -704,8 +767,8 @@ if (synth) {
 }
 const again = () => { if (playing) { tries = 0; speak(); } }; // carry on from the current word
 $('voice').onchange = () => {
-  if ($('voice').value === 'siri') { $('voice').value = lastVoice; return siri(true); }
-  lastVoice = settings.voices[lang] = $('voice').value; skipVoice = false; saveSettings(); showNat();
+  if ($('voice').value === 'siri') { $('voice').value = lastVoice; if (!S.length) return toast('Open a book first, then choose Siri voice.'); $('voiceSheet').close(); openReader(); return siri(true); }
+  lastVoice = settings.voices[lang] = $('voice').value; navigator.storage?.persist?.().catch(() => {}); skipVoice = false; saveSettings(); showNat();
   if (isNat()) { off = 0; loadNat(); }
   again();
 };
@@ -720,16 +783,190 @@ function showRate() { // the panel follows the slider; the bar shows the saved s
 $('rate').oninput = showRate;
 $('quick').onclick = e => { const v = e.target.dataset.v; if (v) { $('rate').value = v; showRate(); } };
 $('speed').onclick = () => { $('rate').value = settings.rate; showRate(); $('sheet').showModal(); };
-$('grab').onclick = () => $('sheet').close();
-$('sheet').onclick = e => { if (e.target === $('sheet') && e.clientY < $('sheet').getBoundingClientRect().top) $('sheet').close(); };
-let dragY = null; // swipe the panel down to close it
-$('sheet').addEventListener('touchstart', e => dragY = e.target.id === 'rate' ? null : e.touches[0].clientY, { passive: true });
-$('sheet').addEventListener('touchend', e => { if (dragY !== null && e.changedTouches[0].clientY - dragY > 70) $('sheet').close(); dragY = null; });
 $('saveSpeed').onclick = () => {
   const changed = settings.rate !== +$('rate').value;
   settings.rate = +$('rate').value; saveSettings(); showRate(); $('sheet').close();
-  if (changed) { showLeft(); if (isNat()) setPace(); else again(); }
+  if (changed) { showLeft(); render(); if (isNat()) setPace(); else again(); }
 };
+
+/* ---------- Library: one record per book, its text and its cover, all in IndexedDB on this phone ---------- */
+const open_ = (name, stores) => new Promise(ok => { try { const q = indexedDB.open(name, 1); q.onupgradeneeded = () => stores.forEach(s => q.result.createObjectStore(s)); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch { ok(null); } });
+const libDb = open_('reader-library', ['meta', 'text', 'cover']);
+const db = async (store_, mode, fn) => { const d = await libDb; if (!d) return null; return new Promise(ok => { try { const q = fn(d.transaction(store_, mode).objectStore(store_)); q.onsuccess = () => ok(q.result ?? null); q.onerror = () => ok(null); } catch { ok(null); } }); };
+const lib = new Map(), covers = new Map();
+let cols = store.get('reader-collections') || []; // book: the one that is loaded
+const saveBook = b => db('meta', 'readwrite', s => s.put(b, b.id));
+const saveCols = () => store.set('reader-collections', cols);
+function idOf(d) { let h = 5381, n = 0; for (const p of d.paras) { n += p.t.length; if (n < 20000) for (let i = 0; i < p.t.length; i++) h = (h * 33 ^ p.t.charCodeAt(i)) >>> 0; } return `${d.paras.length}-${n}-${h.toString(36)}`; }
+const niceTitle = name => name.replace(/\.pdf$/i, '').replace(/_/g, ' ').replace(/[\s\-–(\[]*\b(www\.)?[\w-]+\.(com|org|net|io|info)\b[)\]]*/gi, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–]+|[\s\-–]+$/g, '') || name;
+
+async function addBook(d, cover, oldTitle) { // the same file again keeps its place, title and collections
+  d.lang = detectLang(d.paras); const id = idOf(d); let b = lib.get(id);
+  if (!b) {
+    const len = d.paras.reduce((n, p) => n + p.t.length, 0), was = store.get('reader-places')?.[`${oldTitle}|${d.paras.length}|${len}`] || 0;
+    b = { id, title: d.title, added: Date.now(), opened: 0, sent: was, len, left: len, pages: d.pages || 0, archived: false, cols: [] };
+    await db('text', 'readwrite', s => s.put(d, id)); lib.set(id, b);
+  }
+  b.archived = false; saveBook(b);
+  if (cover) { covers.set(id, cover); db('cover', 'readwrite', s => s.put(cover, id)); }
+  render(); return b;
+}
+async function loadBook(b) { // put a book in the reader
+  if (book === b && S.length) return true;
+  pause(); const d = await db('text', 'readonly', s => s.get(b.id));
+  if (!d) { toast('This book’s text is missing. Import the PDF again.'); return false; }
+  book = null; show(d, b.sent); book = b; b.len = ahead[0]; b.left = b.done ? 0 : ahead[cur]; saveBook(b); mark(false); drawMini(); return true;
+}
+async function openBook(b, start) {
+  if (start && isNat()) prime(); // iOS only lets sound start from the tap itself
+  if (!await loadBook(b)) return;
+  b.opened = Date.now(); saveBook(b); openReader(); if (start && !playing) play();
+}
+function forget(b) {
+  if (book === b) { pause(); book = null; S = []; spans = []; doc.replaceChildren(); closeReader(); }
+  lib.delete(b.id); covers.delete(b.id); for (const s of ['meta', 'text', 'cover']) db(s, 'readwrite', x => x.delete(b.id)); render();
+}
+const pct = b => b.done ? 100 : Math.min(99, Math.max(b.sent ? 1 : 0, Math.floor((1 - b.left / (b.len || 1)) * 100)));
+function time(chars) { const m = Math.max(1, Math.ceil(chars / (14.5 * settings.rate) / 60)); return m < 60 ? `${m} min left` : m < 600 && m % 60 > 5 ? `${Math.floor(m / 60)} hr ${m % 60} min left` : `${Math.round(m / 60)} hr${Math.round(m / 60) > 1 ? 's' : ''} left`; }
+const facts = b => b.done ? '100% • Finished' : `${pct(b)}% • ${time(b.left)}`;
+
+/* ---------- Drawing the screens ---------- */
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
+const icon = (d, fill) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 24 24'); if (fill) s.setAttribute('class', 'f'); p.setAttribute('d', d); s.append(p); return s; };
+const DOTS = 'M5 10.200a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600Zm7 0a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600Zm7 0a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600Z', PLAY = 'M8 5v14l11-7Z', PAUSE = 'M7 5h3v14H7ZM14 5h3v14h-3Z';
+function coverOf(b) {
+  const src = covers.get(b.id); if (src) return el('img', { className: 'cover', src, alt: '' });
+  const c = el('span', { className: 'cover made', textContent: b.title.slice(0, 48) }); let h = 0; for (const ch of b.title) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  c.style.background = `linear-gradient(160deg,hsl(${h} 45% 46%),hsl(${(h + 40) % 360} 50% 22%))`; c.ariaHidden = 'true'; return c;
+}
+let shown = null, view = 'home', tab = 'saved', inCol = '', query = '';
+const SORTS = { opened: ['Recently opened', (a, b) => (b.opened || b.added) - (a.opened || a.added)], added: ['Date added', (a, b) => b.added - a.added], title: ['Title', (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })], progress: ['Progress', (a, b) => pct(b) - pct(a)] };
+const sorted = list => list.sort(SORTS[settings.sort || 'opened'][1]);
+
+function go(v) {
+  view = v; for (const n of ['home', 'library', 'voices']) $('v-' + n).hidden = n !== v;
+  for (const b of $('tabs').children) b.dataset.view === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  $('views').scrollTop = 0; stopDemo(); render();
+}
+function row(b) {
+  const more = el('button', { className: 'more', ariaLabel: 'Options for ' + b.title, onclick: () => bookMenu(b) }, icon(DOTS, 1));
+  return el('div', { className: 'row' }, el('button', { onclick: () => openBook(b) }, coverOf(b), el('span', {}, el('strong', { textContent: b.title }), el('small', { textContent: facts(b) }))), more);
+}
+const empty = (head, text, button) => el('div', { className: 'empty' }, el('strong', { textContent: head }), text, button);
+const importButton = () => el('button', { className: 'big', textContent: 'Import a PDF', onclick: openImport });
+function render() {
+  if (view === 'home') drawHome(); drawMini(); if (view === 'home') return; if (view === 'library') drawLibrary(); else drawVoices();
+}
+function drawHome() {
+  const all = [...lib.values()].filter(b => !b.archived), last = all.filter(b => b.opened && !b.done).sort((a, b) => b.opened - a.opened)[0] || (all.length ? sorted([...all])[0] : null);
+  shown = last; $('homeEmpty').hidden = !!all.length; $('go').hidden = !last; $('homeRecent').hidden = !all.length;
+  if (last) {
+    const fill = el('i'); fill.style.width = pct(last) + '%'; const on = playing && book === last;
+    $('go').replaceChildren(el('button', { className: 'bk', onclick: () => openBook(last) }, coverOf(last), el('span', { style: 'flex:1' }, el('strong', { textContent: last.title }), el('span', { className: 'bar', style: 'display:block' }, fill), el('span', { className: 'note', textContent: facts(last) }))),
+      el('button', { className: 'big', onclick: () => on ? pause() : openBook(last, true) }, icon(on ? PAUSE : PLAY, 1), on ? 'Pause' : last.opened ? 'Continue listening' : 'Start listening'));
+  }
+  $('recent').replaceChildren(...all.sort((a, b) => b.added - a.added).slice(0, 12).map(b => el('button', { onclick: () => openBook(b) }, coverOf(b), el('span', { textContent: b.title }))));
+  const v = voiceNow(); $('homeVoice').replaceChildren(el('button', { className: 'vo', onclick: () => go('voices') }, orb(v.h), el('span', { style: 'flex:1' }, el('strong', { textContent: v.name }), el('small', { textContent: v.about })), el('span', { className: 'note', textContent: 'Change' })));
+}
+function drawLibrary() {
+  const col = cols.find(c => c.id === inCol); if (!col) inCol = '';
+  $('libTitle').textContent = col ? col.name : 'Library'; $('colBack').hidden = !col; $('chips').hidden = !!col;
+  $('libTitle').hidden = !$('find').hidden;
+  for (const c of $('chips').children) c.setAttribute('aria-pressed', c.dataset.tab === tab);
+  const all = [...lib.values()], q = query.trim().toLowerCase(); let out;
+  if (q) { out = sorted(all.filter(b => b.title.toLowerCase().includes(q))).map(row); if (!out.length) out = [empty('No matches', `Nothing in your library matches “${query.trim()}”.`)]; }
+  else if (col) { out = sorted(all.filter(b => b.cols.includes(col.id))).map(row); if (!out.length) out = [empty('This collection is empty', 'Tap the dots beside any book, then Collections, to add it here.')]; }
+  else if (tab === 'cols') {
+    out = cols.map(c => { const bs = sorted(all.filter(b => b.cols.includes(c.id))), pile = el('span', { className: 'pile' }, ...bs.slice(0, 2).reverse().map(coverOf));
+      return el('div', { className: 'row' }, el('button', { onclick: () => { inCol = c.id; $('views').scrollTop = 0; render(); } }, pile, el('span', {}, el('strong', { textContent: c.name }), el('small', { textContent: bs.length + (bs.length === 1 ? ' book' : ' books') }))), el('button', { className: 'more', ariaLabel: 'Options for ' + c.name, onclick: () => colMenu(c) }, icon(DOTS, 1))); });
+    if (!out.length) out.push(empty('No collections yet', 'Group books by series, author or anything you like.'));
+    out.push(el('button', { className: 'big pale', textContent: 'New collection', onclick: () => newCol() }));
+  } else {
+    out = sorted(all.filter(b => b.archived === (tab === 'arch'))).map(row);
+    if (!out.length) out = [tab === 'arch' ? empty('Nothing archived', 'Archive books you’ve finished to keep your library tidy.') : empty('Your library is empty', 'PDFs you import will appear here.', importButton())];
+  }
+  $('rows').replaceChildren(...out);
+}
+function drawMini() {
+  $('mini').hidden = !book || (view === 'home' && !$('go').hidden && shown === book); if (!book) return;
+  if ($('miniCover').dataset.id !== book.id + covers.has(book.id)) { $('miniCover').dataset.id = book.id + covers.has(book.id); $('miniCover').replaceChildren(coverOf(book)); }
+  $('miniTitle').textContent = book.title; $('miniSub').textContent = facts(book);
+}
+
+/* ---------- Menus ---------- */
+function menu(title, acts, ask) { // acts: [label, run, note or 'bad']
+  $('menuTitle').textContent = title; $('ask').hidden = !ask;
+  if (ask) { $('askText').value = ask.value || ''; $('askText').placeholder = ask.hint; $('askText').ariaLabel = ask.hint; $('ask').onsubmit = e => { e.preventDefault(); const v = $('askText').value.trim(); if (v) { $('menu').close(); ask.save(v); } }; }
+  $('acts').replaceChildren(...acts.filter(Boolean).map(([label, run, extra]) => el('button', { className: extra === 'bad' ? 'bad' : '', onclick: () => { $('menu').close(); run(); } }, el('span', { textContent: label }), extra && extra !== 'bad' ? el('span', { className: 'note', textContent: extra }) : null)));
+  if (!$('menu').open) $('menu').showModal(); if (ask) $('askText').focus(); $('menu').scrollTop = 0;
+}
+const change = (b, f) => { f(b); saveBook(b); if (book === b) $('title').textContent = b.title; render(); };
+function bookMenu(b) {
+  menu(b.title, [
+    ['Collections', () => pickCols(b), b.cols.length ? String(b.cols.filter(c => cols.some(x => x.id === c)).length) : ''],
+    ['Rename', () => menu('Rename', [], { value: b.title, hint: 'Title', save: v => change(b, b => b.title = v) })],
+    [b.archived ? 'Move back to Saved' : 'Archive', () => change(b, b => b.archived = !b.archived)],
+    b.done || b.sent ? ['Start from the beginning', () => restart(b)] : null,
+    b.done ? null : ['Mark as finished', () => { if (book === b) { pause(); jump(0); } change(b, b => { b.done = 1; b.left = 0; b.sent = 0; }); }],
+    ['Delete', () => menu('Delete this book?', [['Delete', () => forget(b), 'bad'], ['Keep it', () => {}]]), 'bad']
+  ]);
+}
+function restart(b) { if (book === b) { jump(0); } change(b, b => { b.done = 0; b.sent = 0; b.left = b.len; }); }
+function pickCols(b) {
+  menu('Collections', [...cols.map(c => [c.name, () => { change(b, b => b.cols = b.cols.includes(c.id) ? b.cols.filter(x => x !== c.id) : [...b.cols, c.id]); pickCols(b); }, b.cols.includes(c.id) ? 'Added ✓' : 'Add']), ['New collection', () => newCol(b), '+']]);
+}
+function newCol(b) { menu('New collection', [], { hint: 'Name', save: v => { const c = { id: 'c' + Date.now().toString(36), name: v }; cols.push(c); saveCols(); if (b) change(b, b => b.cols = [...b.cols, c.id]); render(); } }); }
+function colMenu(c) {
+  menu(c.name, [['Rename', () => menu('Rename', [], { value: c.name, hint: 'Name', save: v => { c.name = v; saveCols(); render(); } })],
+    ['Delete collection', () => { cols = cols.filter(x => x !== c); saveCols(); for (const b of lib.values()) if (b.cols.includes(c.id)) { b.cols = b.cols.filter(x => x !== c.id); saveBook(b); } inCol = ''; render(); }, 'bad']]);
+}
+$('libMenu').onclick = () => { const c = cols.find(c => c.id === inCol); menu('Sort by', [...Object.entries(SORTS).map(([k, [name]]) => [name, () => { settings.sort = k; saveSettings(); render(); }, (settings.sort || 'opened') === k ? '✓' : '']), c && ['Edit this collection', () => colMenu(c)]]); };
+$('chips').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.tab; render(); } };
+$('colBack').onclick = () => { inCol = ''; tab = 'cols'; render(); };
+$('findBtn').onclick = () => { const on = $('find').hidden; $('find').hidden = !on; $('findBtn').ariaLabel = on ? 'Close search' : 'Search'; query = $('find').value = ''; render(); if (on) $('find').focus(); };
+$('find').oninput = () => { query = $('find').value; drawLibrary(); };
+$('tabs').onclick = e => { const b = e.target.closest('[data-view]'); if (b) { if (view === b.dataset.view) { inCol = ''; } go(b.dataset.view); } };
+for (const b of document.querySelectorAll('[data-import]')) b.onclick = () => openImport();
+for (const d of document.querySelectorAll('dialog')) { // every sheet closes by its handle, a tap outside or a swipe down
+  let y = null; d.querySelector('.grab').onclick = () => d.close();
+  d.addEventListener('click', e => { if (e.target === d && e.clientY < d.getBoundingClientRect().top) d.close(); });
+  d.addEventListener('touchstart', e => y = e.target.type === 'range' || e.target.tagName === 'TEXTAREA' || d.scrollTop > 0 ? null : e.touches[0].clientY, { passive: true });
+  d.addEventListener('touchend', e => { if (y !== null && e.changedTouches[0].clientY - y > 80) d.close(); y = null; });
+}
+
+/* ---------- Reader ---------- */
+function openReader() { stopDemo(); $('reader').hidden = false; $('views').inert = $('dock').inert = true; requestAnimationFrame(() => toCurrent(true)); }
+function closeReader() { $('reader').hidden = true; $('views').inert = $('dock').inert = false; $('back').hidden = true; render(); }
+$('close').onclick = closeReader; $('miniOpen').onclick = () => book && openBook(book); $('miniPlay').onclick = () => { playing ? pause() : play(); };
+$('seek').oninput = () => { const i = +$('seek').value; $('count').textContent = placeName(i); drawSeek(i); };
+$('seek').onchange = () => { jump(+$('seek').value); toCurrent(true); };
+const placeName = i => pageCount && pageOf[i] ? `Page ${pageOf[i]} of ${pageCount}` : `Sentence ${i + 1} of ${S.length}`;
+const drawSeek = i => $('seek').style.setProperty('--p', `calc(9px + ${S.length > 1 ? i / (S.length - 1) : 0} * (100% - 18px))`);
+
+/* ---------- Voices ---------- */
+const ABOUT = { nat: i => (i < 5 ? 'Woman' : 'Man') + ', natural', brit: i => ['British man, classic narrator', 'British man, deepest', 'British man, most expressive', 'British man, deep storyteller'][i] };
+const HUES = [18, 336, 204, 48, 275, 222, 160, 8, 190, 30, 26, 212, 300, 100];
+const orb = h => { const o = el('span', { className: 'orb' }); o.style.setProperty('--h', h); return o; };
+const hue = v => { const [k, i] = v.split(':'); return k === 'nat' ? HUES[+i] : k === 'brit' ? HUES[10 + +i] : 0; };
+function voiceNow() { const v = $('voice').value, [k, i] = v.split(':'); if (k === 'nat') return { name: NAT_NAMES[i], about: ABOUT.nat(+i), h: hue(v) }; if (k === 'brit') return { name: BRITISH[i], about: ABOUT.brit(+i), h: hue(v) }; return { name: ($('voice').selectedOptions[0]?.textContent || 'iPhone voice').replace(/\s*\(.*/, ''), about: 'iPhone voice, sounds more robotic', h: 215 }; }
+const demo = new Audio(); let demoOf = '';
+function stopDemo() { if (demoOf) { demoOf = ''; demo.pause(); drawVoices(); } }
+demo.onended = () => stopDemo();
+async function sample(v) {
+  if (demoOf === v) return stopDemo(); pause(); demoOf = v; demo.src = SILENCE; demo.play().catch(() => {}); drawVoices(); // starts inside the tap, for iOS
+  try { const b = await (await fetch(`voice/previews/${v.replace(':', '-')}.mp3`)).blob(); if (demoOf !== v) return; demo.src = URL.createObjectURL(b); await demo.play(); }
+  catch (e) { if (demoOf === v && e.name !== 'AbortError') { stopDemo(); toast('Couldn’t play that sample. Check your connection.'); } }
+}
+function pick(v) { if ($('voice').value === v) return; $('voice').value = v; $('voice').onchange(); }
+function drawVoices() {
+  const now = $('voice').value, line = (v, name, about) => { const e = el('div', { className: 'vo' }, el('button', { onclick: () => pick(v), ariaPressed: String(now === v) }, orb(hue(v)), el('span', { style: 'flex:1' }, el('strong', { textContent: name }), el('small', { textContent: about })), now === v ? (() => { const t = icon('m5 12.500 4.500 4.500L19 7.500'); t.classList.add('tick'); return t; })() : null), el('button', { className: 'demo', ariaLabel: (demoOf === v ? 'Stop ' : 'Hear ') + name, onclick: () => sample(v) }, icon(demoOf === v ? PAUSE : PLAY, 1))); if (now === v) e.dataset.on = ''; return e; };
+  const out = [];
+  if (lang === 'en') out.push(el('h2', { className: 'vh', textContent: 'British narrators' }), el('p', { className: 'note', textContent: 'One 130 MB download for all four. They work your phone harder.' }), ...BRITISH.map((n, i) => line('brit:' + i, n, ABOUT.brit(i))));
+  if (NAT_LANGS.includes(lang)) out.push(el('h2', { className: 'vh', textContent: 'Natural voices' }), el('p', { className: 'note', textContent: 'One 155 MB download for all ten.' }), ...NAT_NAMES.map((n, i) => line('nat:' + i, n, ABOUT.nat(i))));
+  $('voRows').replaceChildren(...out); const v = voiceNow(); $('readerVoice').firstElementChild.style.setProperty('--h', v.h); $('readerVoice').ariaLabel = 'Voice: ' + v.name + '. Change voice';
+}
+$('readerVoice').onclick = () => { $('voiceSlot').append($('voiceList')); drawVoices(); $('voiceSheet').showModal(); $('voiceSheet').scrollTop = 0; };
+$('voiceSheet').addEventListener('close', () => { stopDemo(); $('voiceHome').append($('voiceList')); });
 
 /* ---------- Siri voice: hand the text to iOS ---------- */
 const restOfDoc = () => { // from the current paragraph to the end
@@ -755,95 +992,105 @@ $('copyAll').onclick = async () => {
   $('copied').textContent = ok ? 'Copied. Now run your shortcut.' : 'Copying was blocked. Open this page in Safari and try again.';
 };
 
-/* ---------- Opening files ---------- */
-const CDNS = [new URL('lib/', location.href).href];
+/* ---------- Importing ---------- */
+const LIB = new URL('lib/', location.href).href;
 let pdfReady = null, job = 0;
-const addScript = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('load')); }; document.head.append(s); });
-function loadPdfJs() {
-  return pdfReady ||= (async () => {
-    for (const c of CDNS) try { await addScript(c + 'pdf.min.js'); pdfjsLib.GlobalWorkerOptions.workerSrc = c + 'pdf.worker.min.js'; return pdfjsLib; } catch {}
-    pdfReady = null; throw new Error('offline');
-  })();
-}
+const loadPdfJs = () => pdfReady ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = LIB + 'pdf.min.js'; s.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = LIB + 'pdf.worker.min.js'; ok(pdfjsLib); }; s.onerror = () => { s.remove(); pdfReady = null; no(new Error('offline')); }; document.head.append(s); });
 function status(text, value, bad) {
   $('status').hidden = !text; $('msg').textContent = text || ''; $('status').classList.toggle('bad', !!bad);
-  $('prog').hidden = value == null; $('prog').value = value || 0; $('lock').hidden = true;
+  $('prog').hidden = value == null; $('prog').value = value || 0; $('lock').hidden = true; $('ways').hidden = !!text && !bad;
 }
-async function openPdf(file) {
-  const my = ++job; pause(); setPanel(true); status('Opening ' + file.name, 0);
+function openImport() { if (!$('importSheet').open) { if ($('status').classList.contains('bad')) status(''); $('importSheet').showModal(); $('importSheet').scrollTop = 0; } }
+$('importSheet').addEventListener('close', () => { if (!$('ways').hidden) return; job++; status(''); }); // closing while it works cancels
+
+async function drawCover(pdf) {
+  try {
+    const page = await pdf.getPage(1), v = page.getViewport({ scale: 1 }), port = page.getViewport({ scale: 320 / v.width }), c = document.createElement('canvas');
+    c.width = 320; c.height = Math.min(640, Math.round(port.height)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    const task = page.render({ canvasContext: x, viewport: port }), late = new Promise((_, no) => setTimeout(() => { task.cancel(); no(new Error('slow')); }, 15000));
+    await Promise.race([task.promise, late]); const url = c.toDataURL('image/jpeg', .82); c.width = 0; return url;
+  } catch { return ''; }
+}
+async function readPdf(file, my, label) { // -> a book, or null if it was cancelled; throws a message to show
   let task;
   try {
-    const [lib, data] = await Promise.all([loadPdfJs(), file.arrayBuffer()]);
-    if (my !== job) return;
-    task = lib.getDocument({ data, isEvalSupported: false, disableFontFace: true, verbosity: 0 });
+    status(`Opening ${label}`, 0);
+    const [pdfjs, data] = await Promise.all([loadPdfJs(), file.arrayBuffer()]); if (my !== job) return null;
+    task = pdfjs.getDocument({ data, isEvalSupported: false, disableFontFace: true, verbosity: 0 });
     task.onPassword = (give, why) => {
       if (my !== job) return;
-      status(why === 2 ? 'That password didn’t work. Try again.' : 'This PDF is locked. Enter its password.', null);
+      status(why === 2 ? 'That password didn’t work. Try again.' : `${label} is locked. Enter its password.`, null);
       $('lock').hidden = false; $('lockWord').value = ''; $('lockWord').focus();
       $('lock').onsubmit = e => { e.preventDefault(); status('Unlocking', 0); give($('lockWord').value); $('lockWord').value = ''; };
     };
     const pdf = await task.promise, pages = [];
     for (let n = 1; n <= pdf.numPages; n++) {
-      if (my !== job) return task.destroy();
-      status(`Reading page ${n} of ${pdf.numPages}`, n / pdf.numPages);
+      if (my !== job) return null;
+      status(`Reading ${label}, page ${n} of ${pdf.numPages}`, n / pdf.numPages);
       const page = await pdf.getPage(n), content = await page.getTextContent();
-      pages.push(pageLines(content.items, n, page.view[3] - page.view[1])); page.cleanup();
+      pages.push(pageLines(content.items, n, page.view[3] - page.view[1])); if (n > 1) page.cleanup();
     }
-    if (my !== job) return;
     const paras = buildParagraphs(pages);
-    task.destroy();
-    if (!paras.length) return status('This PDF is a scan with no text in it. Open it in Files, press and hold the words to copy them, then paste them here.', null, true), setPaste(true);
-    status(''); openDoc({ title: file.name.replace(/\.pdf$/i, ''), paras, pages: pages.length });
+    if (!paras.length) throw new Error('scan');
+    const cover = await drawCover(pdf); if (my !== job) return null;
+    return await addBook({ title: niceTitle(file.name), paras, pages: pages.length }, cover, file.name.replace(/\.pdf$/i, ''));
   } catch (e) {
-    if (my !== job) return; task?.destroy();
-    status(e.message === 'offline' ? 'Couldn’t load the PDF tool. Check your connection and choose the file again.' : e.name === 'InvalidPDFException' ? 'That file isn’t a readable PDF. Choose another one.' : 'Couldn’t read this PDF. Try again, or paste its text below.', null, true);
-  }
+    if (my !== job) return null;
+    throw new Error(e.message === 'scan' ? `${label} is a scan with no text in it. Open it in Files, press and hold the words to copy them, then use Paste text.` : e.message === 'offline' ? 'Couldn’t load the PDF tool. Check your connection and try again.' : e.name === 'InvalidPDFException' ? `${label} isn’t a readable PDF.` : `Couldn’t read ${label}. Try again, or paste its text.`);
+  } finally { task?.destroy(); }
 }
-$('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openPdf(f); };
+async function importFiles(files) {
+  if (!files.length) return; const my = ++job, got = [], bad = []; pause(); openImport(); navigator.storage?.persist?.().catch(() => {});
+  for (const f of files) { try { const b = await readPdf(f, my, files.length > 1 ? `“${niceTitle(f.name)}”` : 'your PDF'); if (my !== job) return; if (b) got.push(b); } catch (e) { bad.push(e.message); } }
+  if (bad.length) status(bad.join(' '), null, true); else { status(''); $('importSheet').close(); }
+  if (files.length === 1 && got[0]) openBook(got[0]); else if (got.length) { tab = 'saved'; inCol = ''; go('library'); if (!bad.length) toast(`Added ${got.length} books.`); }
+}
+$('file').onchange = e => { const f = [...e.target.files]; e.target.value = ''; importFiles(f); };
 document.addEventListener('dragover', e => e.preventDefault());
-document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openPdf(f); });
-
-function setPaste(on) { $('paste').hidden = !on; $('pasteToggle').hidden = on; $('pasteToggle').setAttribute('aria-expanded', on); }
+document.addEventListener('drop', e => { e.preventDefault(); importFiles([...e.dataTransfer.files]); });
+function setPaste(on) { $('paste').hidden = !on; $('pasteToggle').hidden = on; }
 $('pasteToggle').onclick = () => { setPaste(true); $('draft').focus(); };
 $('draft').value = store.get('reader-draft') || ''; if ($('draft').value) setPaste(true);
 $('draft').oninput = () => store.set('reader-draft', $('draft').value);
-$('usePaste').onclick = () => {
-  const paras = cleanPaste($('draft').value);
-  if (!paras.length) return status('Paste some text first.', null, true);
-  job++; status(''); $('draft').blur(); $('draft').value = ''; store.set('reader-draft', ''); setPaste(false);
-  const first = paras[0].t; openDoc({ title: first.length > 48 ? first.slice(0, 48).replace(/\s\S*$/, '') + '…' : first, paras });
+$('usePaste').onclick = async () => {
+  const paras = cleanPaste($('draft').value); if (!paras.length) return status('Paste some text first.', null, true);
+  $('draft').value = ''; store.set('reader-draft', ''); setPaste(false); status(''); $('importSheet').close();
+  const first = paras[0].t; openBook(await addBook({ title: first.length > 48 ? first.slice(0, 48).replace(/\s\S*$/, '') + '…' : first, paras }, ''));
 };
 
-/* ---------- Header ---------- */
-$('open').onclick = () => { const on = $('panel').hidden; if (on) pause(); setPanel(on); if (!on) toCurrent(true); };
+/* ---------- Text and appearance ---------- */
 const setSize = n => { settings.size = Math.min(36, Math.max(16, n)); document.documentElement.style.setProperty('--size', settings.size + 'px'); };
-$('smaller').onclick = () => { setSize(settings.size - 2); saveSettings(); };
-$('bigger').onclick = () => { setSize(settings.size + 2); saveSettings(); };
-const root = document.documentElement, showLook = () => { const d = root.dataset.look === 'dark'; $('look').setAttribute('aria-pressed', d); document.querySelector('[name=theme-color]').content = d ? '#150b1c' : '#ffffff'; };
-$('look').onclick = () => { root.dataset.chosen = 1; settings.look = root.dataset.look = root.dataset.look === 'dark' ? 'light' : 'dark'; saveSettings(); showLook(); };
+$('smaller').onclick = () => { setSize(settings.size - 2); saveSettings(); }; $('bigger').onclick = () => { setSize(settings.size + 2); saveSettings(); };
+const showLook = () => { for (const b of $('looks').children) b.setAttribute('aria-pressed', b.dataset.l === (settings.look || '')); document.querySelector('[name=theme-color]').content = document.documentElement.dataset.look === 'dark' ? '#101010' : '#ffffff'; };
+$('looks').onclick = e => { const l = e.target.dataset.l; if (l === undefined) return; if (l) settings.look = l; else delete settings.look; saveSettings(); applyLook(l); showLook(); };
+$('aa').onclick = $('prefs').onclick = () => { showLook(); $('textSheet').showModal(); };
 let toastTimer = 0;
-function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 6000); }
+function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, t.length < 40 ? 3000 : 6500); }
 
 /* ---------- Start ---------- */
-const SAMPLE = { title: 'PDF Reader', lang: 'en', paras: [
-  { t: 'Try it with this sample', h: 1 },
-  { t: 'Press the yellow button to hear this page. The sentence being read is highlighted, and the page scrolls to keep up with it.', h: 0 },
-  { t: 'Tap any sentence to start from there. The arrows beside the play button move one sentence at a time.', h: 0 },
-  { t: 'For a voice that sounds like a person, tap Get natural voices. Tap the speed button to change how fast it reads, and use the menu to change the voice. Both take effect from the word you are on. For a Siri voice, choose Siri voice in that menu.', h: 0 },
-  { t: 'If you hear nothing, turn up the volume and check that silent mode is off. With a standard voice, keep this page on screen while you listen.', h: 0 }
-] };
-setSize(settings.size); $('rate').value = settings.rate; showRate(); showLook();
-show(SAMPLE);
-book('readonly', b => b.get('open')).then(d => { if (!d?.paras?.length || bookId || playing) return; bookId = idOf(d); show(d, places[bookId] || 0); setPanel(false); requestAnimationFrame(() => toCurrent(true)); });
+setSize(settings.size); $('rate').value = settings.rate; showRate(); showLook(); fillVoices(true); render();
+(async () => {
+  const d = await libDb; if (!d) toast('This browser won’t let the app save books. Turn off private browsing.');
+  for (const b of await db('meta', 'readonly', s => s.getAll()) || []) lib.set(b.id, b);
+  const keys = await db('cover', 'readonly', s => s.getAllKeys()) || [], pics = await db('cover', 'readonly', s => s.getAll()) || []; keys.forEach((k, i) => covers.set(k, pics[i]));
+  // the book that was open in the first version of the app
+  if (!store.get('reader-moved')) {
+    const old = await open_('reader-book', ['b']), was = old && await new Promise(ok => { try { const q = old.transaction('b').objectStore('b').get('open'); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch { ok(null); } });
+    if (was?.paras?.length) { const t = was.title; was.title = niceTitle(t); const b = await addBook(was, '', t); b.opened = Date.now(); saveBook(b); }
+    store.set('reader-moved', 1);
+  }
+  render(); const last = [...lib.values()].filter(b => b.opened && !b.archived).sort((a, b) => b.opened - a.opened)[0];
+  if (last && !book && !playing) { await loadBook(last); render(); }
+})();
 const asApp = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 $('install').hidden = asApp || !/iPhone|iPad/.test(navigator.userAgent);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 addEventListener('pagehide', () => { if (nat.state === 'loading') { delete settings.natTrying; saveSettings(); } }); // leaving early isn't a crash
 if (settings.natTrying > 1) { // the page died twice while starting the voices, so don't loop
   delete settings.natTrying; settings.oneThread = 1; settings.natReady = 0; for (const k in settings.voices) if (/^(nat|brit):/.test(settings.voices[k])) delete settings.voices[k];
-  saveSettings(); fillVoices(true); toast('The natural voices didn’t finish starting. Close other tabs, then try them again.');
+  saveSettings(); fillVoices(true); render(); toast('The voice didn’t finish starting. Close other apps, then choose it again.');
 } else if (isNat()) loadNat();
-setTimeout(() => loadPdfJs().catch(() => {}), 800); // warm up so the first PDF opens quickly
+setTimeout(() => loadPdfJs().catch(() => {}), 1500); // warm up so the first PDF opens quickly
 }
 </script>
 </body>
