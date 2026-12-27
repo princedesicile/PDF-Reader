@@ -1,0 +1,5 @@
+Natural voices: Supertonic 3 by Supertone Inc., int8 ONNX conversion from the k2-fsa/sherpa-onnx project.
+Sample code: MIT License, Copyright (c) 2025 Supertone Inc.
+Model weights: OpenRAIL-M License, including its use restrictions. See https://huggingface.co/supertone-oss-archive/supertonic-3
+The speech is machine-generated.
+Runtime: ONNX Runtime Web 1.18.0, MIT License, Copyright (c) Microsoft Corporation.

@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PDF Reader</title>
+<meta name="description" content="Reads PDFs aloud with natural voices, on your device.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="icon" href="icons/192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PDF Reader">
+<meta name="theme-color" content="#ffffff">
+<style>
+@font-face{font-family:'Atkinson Hyperlegible';font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:'Atkinson Hyperlegible';font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-0130,U+0132-0151,U+0154-024F,U+1E00-1EFF}
+@font-face{font-family:'Atkinson Hyperlegible';font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:'Atkinson Hyperlegible';font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-0130,U+0132-0151,U+0154-024F,U+1E00-1EFF}
+:root{color-scheme:light;--bg:#fff;--ink:#21122b;--soft:#6a5a74;--line:#e2dbe6;--field:#f5f1f7;--mark:#fff07a;--word:#ffd400;--word-ink:#21122b;--bar:#2f1540;--bar-ink:#fff;--bar-soft:#cdbbd8;--track:#5b3d70;--go:#ffe03a;--go-ink:#2f1540;--err:#a3123a}
+:root[data-look=dark]{color-scheme:dark;--bg:#150b1c;--ink:#efe7f3;--soft:#b3a2bf;--line:#3a2848;--field:#231430;--mark:#4b2f63;--word:#ffe03a;--word-ink:#21122b;--bar:#2b153a;--err:#ff9db5}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden}
+body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button,select,input,textarea{font:inherit;color:inherit}
+button,label.btn,select{touch-action:manipulation;cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,.btn:focus-within{outline:3px solid var(--word);outline-offset:2px}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);opacity:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>
+(() => { // set light or dark before the first paint
+  const root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)');
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('reader-settings')) || {}; } catch {}
+  const apply = () => { if (!root.dataset.chosen) root.dataset.look = root.dataset.theme || (dark.matches ? 'dark' : 'light'); };
+  if (saved.look) { root.dataset.chosen = 1; root.dataset.look = saved.look; } else apply();
+  new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  dark.onchange = apply;
+})();
+</script>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:2px;border-bottom:1px solid var(--line);padding:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 4px max(16px,env(safe-area-inset-left))}
+header h1{flex:1;margin:0;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{flex:none;min-width:44px;height:44px;border:0;border-radius:10px;background:none;display:grid;place-items:center;padding:0 6px;font-weight:700}
+header button:active{background:var(--field)}
+#open{padding:0 14px;margin-left:4px;background:var(--field)}
+</style>
+<header>
+  <h1 id="title">PDF Reader</h1>
+  <button id="smaller" aria-label="Smaller text" style="font-size:15px">A</button>
+  <button id="bigger" aria-label="Larger text" style="font-size:23px">A</button>
+  <button id="look" aria-label="Dark mode" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button>
+  <button id="open" aria-expanded="true" aria-controls="panel">Open</button>
+</header>
+
+<style>
+main{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:relative}
+#panel{background:var(--field);padding:22px max(16px,env(safe-area-inset-right)) 22px max(16px,env(safe-area-inset-left))}
+#install{margin:0;padding:14px 16px;background:var(--mark);line-height:1.4}
+body.plainview #install{display:none}
+#panel>*{max-width:640px;margin-inline:auto}
+#panel h2{margin-top:0;margin-bottom:14px;font-size:32px;line-height:1.08;letter-spacing:-.01em}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;border:0;border-radius:14px;background:var(--bar);color:#fff;font-size:19px;font-weight:700;position:relative}
+.btn:active{opacity:.85}
+[data-look=dark] .btn,[data-look=dark] #lock button{background:var(--go);color:var(--go-ink)}
+.btn.plain,[data-look=dark] .btn.plain{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);min-height:48px;font-size:17px;margin-top:10px}
+.note{font-size:14px;color:var(--soft);margin-top:10px;margin-bottom:0}
+textarea{display:block;width:100%;height:150px;margin-top:10px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);font-size:17px;resize:vertical}
+#status{margin-top:14px}
+#status p{margin:0 0 8px}
+#status.bad p{color:var(--err);font-weight:700}
+progress{appearance:none;-webkit-appearance:none;display:block;width:100%;height:8px;border:0;border-radius:4px;overflow:hidden;background:var(--line)}
+progress::-webkit-progress-bar{background:var(--line)}
+progress::-webkit-progress-value{background:var(--word)}
+progress::-moz-progress-bar{background:var(--word)}
+#lock{display:flex;gap:8px}
+#lock input{flex:1;height:48px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
+#lock button{height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--bar);color:#fff;font-weight:700}
+</style>
+<main id="scroll">
+  <p id="install" hidden><strong>Add this to your Home Screen first.</strong> In Safari, tap Share, then Add to Home Screen, and keep Open as Web App on. Then open it from the new icon before you download voices, because the app keeps its own storage.</p>
+  <section id="panel" aria-label="Open something to read">
+    <h2>Listen to a PDF</h2>
+    <label class="btn"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v4h16v-4"/></svg>Choose a PDF<input class="sr" type="file" id="file" accept="application/pdf,.pdf"></label>
+    <button class="btn plain" id="pasteToggle" aria-expanded="false" aria-controls="paste">Paste text instead</button>
+    <div id="paste" hidden>
+      <textarea id="draft" aria-label="Text to read" placeholder="Paste or type text here"></textarea>
+      <button class="btn plain" id="usePaste">Read this text</button>
+    </div>
+    <div id="status" role="status" hidden>
+      <p id="msg"></p><progress id="prog" max="1" value="0" aria-label="Opening the PDF"></progress>
+      <form id="lock" hidden><input type="password" id="lockWord" aria-label="PDF password" autocomplete="off"><button>Unlock</button></form>
+    </div>
+    <p class="note">Your file is read on this phone and isn’t uploaded.</p>
+  </section>
+
+<style>
+article{max-width:700px;margin:0 auto;padding:22px max(20px,env(safe-area-inset-right)) 45vh max(20px,env(safe-area-inset-left));font-size:var(--size,22px);line-height:1.6;cursor:pointer;overflow-wrap:break-word}
+article p{margin:0 0 .95em}
+article h3{margin:1.3em 0 .5em;font-size:1.22em;line-height:1.3}
+article h3:first-child{margin-top:0}
+.s{border-radius:.25em;-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:.1em 0}
+.s.on{background:var(--mark);box-shadow:-.14em 0 0 var(--mark),.14em 0 0 var(--mark)}
+::highlight(word){background-color:var(--word);color:var(--word-ink)}
+</style>
+  <article id="doc" lang="en" aria-label="Text"></article>
+</main>
+
+<style>
+#siri{position:fixed;inset:0;z-index:5;overflow-y:auto;background:var(--bg);padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+#siri>*{max-width:600px;margin-inline:auto}
+#siri h2{margin-top:4px;margin-bottom:10px;font-size:32px;line-height:1.08}
+#siri h3{margin-top:26px;margin-bottom:6px;font-size:20px;line-height:1.25}
+#siri p{margin-top:0;margin-bottom:10px}
+#siri ol{margin-top:0;margin-bottom:14px;padding-left:1.4em}
+#siri li{margin-bottom:6px}
+#siri .btn{margin-top:10px}
+body.plainview{display:block}
+body.plainview>:not(main,#leave){display:none!important}
+body.plainview,html.plainview{height:auto;overflow:visible}
+body.plainview main{overflow:visible}
+body.plainview #panel{display:none}
+body.plainview article{padding-top:max(24px,env(safe-area-inset-top));padding-bottom:120px;cursor:auto}
+body.plainview .s.on{background:none;box-shadow:none}
+#leave{display:none;position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));min-height:48px;padding:0 20px;border:0;border-radius:24px;background:var(--bar);color:#fff;font-weight:700}
+body.plainview #leave{display:block}
+</style>
+<section id="siri" role="dialog" aria-modal="true" aria-labelledby="siriTitle" hidden>
+  <h2 id="siriTitle" tabindex="-1">Listen with a Siri voice</h2>
+  <p>Apple doesn’t let web pages use Siri voices, but your iPhone can read this document with one.</p>
+  <h3>Let your iPhone read the page</h3>
+  <ol>
+    <li>Once only: open Settings, Accessibility, Read &amp; Speak (Spoken Content on older iPhones). Turn on Speak Screen, then choose a Siri voice under Voices.</li>
+    <li>Tap the button below. It shows only your text, starting at your current paragraph.</li>
+    <li>Swipe down from the top edge with two fingers.</li>
+  </ol>
+  <button class="btn" id="plainGo">Show the text for Siri</button>
+  <h3>If that stops early, use Shortcuts</h3>
+  <ol>
+    <li>Once only: in the Shortcuts app, make a shortcut with Get Clipboard followed by Speak Text. Expand Speak Text and pick a Siri voice if your iPhone lists one.</li>
+    <li>Copy the text here, then run the shortcut.</li>
+  </ol>
+  <button class="btn plain" id="copyAll">Copy text from here to the end</button>
+  <p class="note" id="copied" role="status"></p>
+  <button class="btn plain" id="siriClose">Back to the reader</button>
+</section>
+<button id="leave" aria-hidden="true" tabindex="-1">Done</button>
+
+<style>
+footer{position:relative;background:var(--bar);color:var(--bar-ink);padding:10px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.in{max-width:640px;margin:0 auto;display:grid;gap:6px 14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#where,.keys,#nat{grid-column:1/-1}
+#natGet{display:block;width:100%;min-height:52px;padding:7px 14px;border:0;border-radius:12px;background:var(--track);color:var(--bar-ink);text-align:left;line-height:1.3}
+#natGet strong{display:block}#natGet span,#natWait{font-size:14px}
+#natWait progress{margin:5px 0 4px;background:var(--track)}#natWait progress::-webkit-progress-bar{background:var(--track)}
+#where{display:flex;justify-content:space-between;font-size:14px;color:var(--bar-soft);font-variant-numeric:tabular-nums}
+.keys{display:flex;align-items:center;justify-content:center;gap:26px}
+.keys button{width:56px;height:56px;border:0;border-radius:50%;background:none;display:grid;place-items:center}
+.keys button:active{background:var(--track)}
+.keys #play{width:70px;height:70px;background:var(--go);color:var(--go-ink)}
+.keys #play:active{transform:scale(.95);background:var(--go)}
+.keys svg{fill:currentColor}
+.ctl{font-size:14px;color:var(--bar-soft)}
+.ctl span{display:flex;justify-content:space-between}
+#speed{width:100%;height:44px;border:0;border-radius:10px;background:var(--track);color:var(--bar-ink);font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.ctl select{appearance:none;-webkit-appearance:none;width:100%;height:44px;padding:0 32px 0 12px;border:0;border-radius:10px;color:var(--bar-ink);font-size:16px;text-overflow:ellipsis;background:var(--track) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center}
+.ctl option,.ctl optgroup{color:#21122b;background:#fff}
+input[type=range]{appearance:none;-webkit-appearance:none;display:block;width:100%;height:44px;margin:0;background:none;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--track)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--track)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:#fff}
+input[type=range]::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff}
+#back{position:absolute;left:50%;bottom:calc(100% + 12px);transform:translateX(-50%);min-height:44px;padding:0 18px;border:0;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:700;white-space:nowrap}
+#toast{position:absolute;left:16px;right:16px;bottom:calc(100% + 12px);max-width:560px;margin:auto;padding:12px 16px;border-radius:12px;background:var(--ink);color:var(--bg)}
+@media(max-height:480px){.in{max-width:none;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center}#where{display:none}.keys{grid-column:2;grid-row:1;gap:8px}.keys #play{width:56px;height:56px}}
+</style>
+<footer>
+  <button id="back" hidden>Back to current sentence</button>
+  <div id="toast" role="alert" hidden></div>
+  <div class="in">
+    <div id="nat" hidden><button id="natGet"><strong>Get natural voices</strong><span>Free. One 155 MB download, best on Wi-Fi.</span></button>
+      <div id="natWait" role="status" hidden><span id="natMsg"></span><progress id="natProg" max="1" value="0" aria-label="Getting natural voices"></progress></div></div>
+    <div id="where"><span id="count"></span><span id="left"></span></div>
+    <div class="keys">
+      <button id="prev" aria-label="Back one sentence"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M19 5v14L8 12ZM5 5v14"/></svg></button>
+      <button id="play" aria-label="Play"><svg width="34" height="34" viewBox="0 0 24 24"><path id="playIcon" d="M8 5v14l11-7Z"/></svg></button>
+      <button id="next" aria-label="Forward one sentence"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M5 5v14l11-7ZM19 5v14"/></svg></button>
+    </div>
+    <div class="ctl"><span id="speedLabel">Speed</span><button id="speed" aria-haspopup="dialog" aria-labelledby="speedLabel speed">1x</button></div>
+    <div class="ctl"><label for="voice">Voice</label><select id="voice"><option value="">Loading voices…</option></select></div>
+  </div>
+</footer>
+
+<style>
+#sheet{position:fixed;inset:auto 0 0;width:100%;max-width:560px;margin:0 auto;border:0;border-radius:28px 28px 0 0;padding:10px 22px max(24px,env(safe-area-inset-bottom));background:var(--bg);color:var(--ink)}
+#sheet[open]{animation:rise .22s ease-out}
+#sheet::backdrop{background:rgb(20 8 28/.5)}
+@keyframes rise{from{transform:translateY(100%)}}
+#grab{display:block;width:100%;height:28px;border:0;background:none;padding:0}
+#grab::before{content:"";display:block;width:56px;height:5px;margin:0 auto;border-radius:3px;background:var(--line)}
+#sheet h2{margin:4px 0 14px;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+#sheet input{--p:14.3%;accent-color:var(--ink)}
+#sheet input::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--ink) var(--p),var(--line) var(--p))}
+#sheet input::-moz-range-track{background:var(--line)}
+#sheet input::-moz-range-progress{height:6px;border-radius:3px;background:var(--ink)}
+#sheet input::-webkit-slider-thumb{background:var(--ink)}
+#sheet input::-moz-range-thumb{background:var(--ink)}
+#marks{position:relative;height:22px;margin:0 14px;font-size:15px;color:var(--soft)}
+#marks span{position:absolute;transform:translateX(-50%)}
+#quick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:26px 0 28px}
+#quick button{aspect-ratio:1;border:0;border-radius:50%;padding:0;background:var(--field);font-size:16px;font-weight:700}
+#quick button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink)}
+#sheet .btn{border-radius:29px}
+</style>
+<dialog id="sheet" aria-labelledby="speedTitle">
+  <button id="grab" aria-label="Close without saving"></button>
+  <h2 id="speedTitle">Reading speed: 1x</h2>
+  <input type="range" id="rate" min="0.5" max="4" step="0.05" value="1" aria-label="Reading speed">
+  <div id="marks" aria-hidden="true"><span style="left:0">0.5x</span><span style="left:14.3%">1x</span><span style="left:42.9%">2x</span><span style="left:71.4%">3x</span><span style="left:100%">4x</span></div>
+  <div id="quick"><button data-v="0.5">0.5x</button><button data-v="0.75">0.75x</button><button data-v="1">1.0x</button><button data-v="1.5">1.5x</button><button data-v="2">2.0x</button></div>
+  <button class="btn" id="saveSpeed">Save settings</button>
+</dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+};
+const settings = Object.assign({ size: 22, rate: 1, voices: {} }, store.get('reader-settings'));
+const saveSettings = () => store.set('reader-settings', settings);
+
+/* The open book lives in IndexedDB, which has room for very long ones. */
+const books = new Promise(ok => { try { const q = indexedDB.open('reader-book', 1); q.onupgradeneeded = () => q.result.createObjectStore('b'); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch { ok(null); } });
+const book = async (mode, fn) => { const d = await books; if (!d) return null; return new Promise(ok => { try { const q = fn(d.transaction('b', mode).objectStore('b')); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch { ok(null); } }); };
+const places = store.get('reader-places') || {}; let bookId = '';
+const idOf = d => d.title + '|' + d.paras.length + '|' + d.paras.reduce((n, p) => n + p.t.length, 0);
+
+/* ---------- Text clean-up ---------- */
+const LIGATURES = { 'ﬀ': 'ff', 'ﬁ': 'fi', 'ﬂ': 'fl', 'ﬃ': 'ffi', 'ﬄ': 'ffl', 'ﬅ': 'st', 'ﬆ': 'st' };
+const tidy = s => s.replace(/[ﬀ-ﬆ]/g, c => LIGATURES[c] || c).replace(/[\u0000-\u0008\u000b-\u001f\u200b\ufeff]/g, '').replace(/[\s\u00a0]+/g, ' ').trim();
+const ENDS = /[.!?…:。！？]["'”’»)\]\d]{0,4}$/;
+const BULLET = /^([•◦▪‣●○■–—*-]\s|\(?\d{1,3}[.)]\s|\(?[a-z][.)]\s)/;
+const PAGE_NO = /^(page\s*)?[-–—|\s]*(\d{1,4}|[ivxlc]{1,7})[-–—|\s]*((of|\/)\s*\d+)?$/i;
+
+// Join a new line onto a paragraph, undoing end-of-line hyphenation.
+function join(a, b, hyphenated) {
+  if (/\u00ad$/.test(a)) return a.slice(0, -1) + b;
+  const m = /([\p{L}]+)-$/u.exec(a), n = /^\p{Ll}+/u.exec(b);
+  if (m && n) return (hyphenated.has((m[1] + '-' + n[0]).toLowerCase()) ? a : a.slice(0, -1)) + b;
+  if (/[\u3040-\u9fff]$/.test(a) && /^[\u3040-\u9fff]/.test(b)) return a + b;
+  return /[-–—/]$/.test(a) ? a + b : a + ' ' + b;
+}
+const findHyphenated = texts => {
+  const set = new Set();
+  for (const t of texts) for (const m of t.matchAll(/\p{L}+-\p{L}+/gu)) set.add(m[0].toLowerCase());
+  return set;
+};
+
+// One PDF page: positioned fragments -> visual lines.
+function pageLines(items, page, height) {
+  const lines = []; let L = null;
+  for (const it of items) {
+    if (typeof it.str !== 'string' || !it.str) continue;
+    const t = it.transform;
+    if (Math.abs(t[1]) > Math.abs(t[0]) * .2) continue; // sideways margin text
+    const h = it.height || Math.hypot(t[2], t[3]), x = t[4], y = t[5], w = it.width;
+    if (!it.str.trim()) { if (L && !/\s$/.test(L.text)) L.text += ' '; continue; }
+    const same = L && Math.abs(y - L.y) < .55 * Math.max(h, L.h) && x > L.r - 2 * L.h;
+    if (same) {
+      // Drop raised footnote numbers so "growth¹²" isn't read as "growth twelve".
+      if (h < L.h * .88 && y > L.y + L.h * .15 && /^[\d,*†‡\s]+$/.test(it.str) && /(\p{L}{3}|[.,;:)”"])\s*$/u.test(L.text)) { L.r = Math.max(L.r, x + w); continue; }
+      if (x - L.r > .16 * L.h && !/\s$/.test(L.text) && !/^\s/.test(it.str)) L.text += ' ';
+      L.text += it.str; L.r = Math.max(L.r, x + w);
+      if (h > L.h) { L.h = h; L.y = y; }
+    } else lines.push(L = { text: it.str, x, y, h, r: x + w, page, height });
+  }
+  for (const l of lines) l.text = /\u00ad\s*$/.test(l.text) ? tidy(l.text) : tidy(l.text.replace(/\u00ad/g, ''));
+  const kept = lines.filter(l => l.text);
+  for (const l of kept) { // the column each line sits in
+    const near = kept.filter(o => Math.abs(o.x - l.x) < 4 * l.h && Math.abs(o.h - l.h) < l.h * .15);
+    const xs = {}; for (const o of near) { const k = Math.round(o.x / 3); xs[k] = (xs[k] || 0) + 1; }
+    l.left = 3 * +Object.keys(xs).sort((a, b) => xs[b] - xs[a] || a - b)[0];
+    l.right = Math.max(...near.map(o => o.r));
+  }
+  return kept;
+}
+
+// All pages' lines -> paragraphs [{t, h}] where h marks a heading.
+function buildParagraphs(pages) {
+  const counts = {}, edges = new Map();
+  pages.forEach(ls => {
+    const byY = [...ls].sort((a, b) => b.y - a.y), e = new Set([...byY.slice(0, 2), ...byY.slice(-2)]);
+    for (const l of e) if (l.y > l.height * .88 || l.y < l.height * .12) {
+      const k = l.text.replace(/\d+/g, '#').toLowerCase(); edges.set(l, k); counts[k] = (counts[k] || 0) + 1;
+    }
+  });
+  const need = Math.max(3, pages.length * .3);
+  const lines = pages.flat().filter(l => !(edges.has(l) && (counts[edges.get(l)] >= need || PAGE_NO.test(l.text))));
+  if (!lines.length) return [];
+  const sizes = {}; for (const l of lines) { const k = Math.round(l.h * 2) / 2; sizes[k] = (sizes[k] || 0) + l.text.length; }
+  const body = +Object.keys(sizes).sort((a, b) => sizes[b] - sizes[a])[0];
+  const gaps = [];
+  for (let i = 1; i < lines.length; i++) { const a = lines[i - 1], b = lines[i], g = a.y - b.y; if (a.page === b.page && g > 0 && g < 4 * b.h) gaps.push(g / b.h); }
+  gaps.sort((a, b) => a - b);
+  const usual = gaps[gaps.length >> 1] || 1.2, hyph = findHyphenated(lines.map(l => l.text));
+  const out = []; let P = null;
+  for (const l of lines) {
+    const p = P?.last; let brk = true;
+    if (p) {
+      const ended = ENDS.test(P.t), short = p.r < p.right - .15 * (p.right - p.left), indent = l.x - l.left > .8 * l.h;
+      const resized = Math.abs(l.h - p.h) > .12 * Math.max(l.h, p.h), gap = p.y - l.y;
+      if (resized || BULLET.test(l.text)) brk = true;
+      else if (p.page === l.page && gap > -.5 * l.h) brk = gap / l.h > usual * 1.35 || (ended && (indent || short)) || p.r < p.left + .5 * (p.right - p.left);
+      else brk = ended; // next column or page: carry on an unfinished sentence
+    }
+    if (brk && P && l.page === P.last.page + 1 && /^\p{Ll}/u.test(l.text) && P.last.h < body * .95 && Math.abs(l.h - body) < body * .1) {
+      // A footnote sat between two halves of a sentence.
+      const prev = out.findLast ? out.findLast(q => Math.abs(q.last.h - body) < body * .1) : null;
+      if (prev && prev.last.page === l.page - 1 && !ENDS.test(prev.t)) { prev.t = join(prev.t, l.text, hyph); prev.last = l; P = prev; continue; }
+    }
+    if (brk) out.push(P = { t: l.text, last: l, size: l.h, pg: l.page });
+    else { P.t = join(P.t, l.text, hyph); P.last = l; }
+  }
+  return out.map(p => ({ t: p.t.replace(/\u00ad/g, ''), h: p.size > body * 1.15 && p.t.length < 200 ? 1 : 0, pg: p.pg })).filter(p => /[\p{L}\p{N}]/u.test(p.t));
+}
+
+function cleanPaste(raw) {
+  const out = [], hyph = findHyphenated([raw]);
+  for (const block of raw.replace(/\r\n?/g, '\n').split(/\n\s*\n/)) {
+    const ls = block.split('\n').map(tidy).filter(Boolean), max = Math.max(0, ...ls.map(l => l.length));
+    let t = '', prev = '';
+    for (const l of ls) {
+      const brk = t && (max > 160 || BULLET.test(l) || (ENDS.test(prev) && prev.length < max * .8) || prev.length < max * .5);
+      if (brk) { out.push({ t, h: 0 }); t = l; } else t = t ? join(t, l, hyph) : l;
+      prev = l;
+    }
+    if (t) out.push({ t, h: 0 });
+  }
+  return out.filter(p => /[\p{L}\p{N}]/u.test(p.t));
+}
+
+/* ---------- Sentences and language ---------- */
+const WORDS = { en: 'the and of to is that with for was are', fr: 'le les des est une dans que pour pas du', es: 'el los las una que por con para del es', de: 'der die und das ist nicht ein mit den von', it: 'il che di una per non sono della con gli', pt: 'o os uma que para com não do da em' };
+function detectLang(paras) {
+  const text = paras.slice(0, 60).map(p => p.t).join(' ').slice(0, 12000).toLowerCase();
+  const n = re => (text.match(re) || []).length, L = text.length * .2;
+  if (n(/[\u3040-\u30ff]/g) > L * .2) return 'ja'; if (n(/[\u4e00-\u9fff]/g) > L) return 'zh'; if (n(/[\uac00-\ud7af]/g) > L) return 'ko';
+  if (n(/[\u0400-\u04ff]/g) > L) return 'ru'; if (n(/[\u0600-\u06ff]/g) > L) return 'ar'; if (n(/[\u0590-\u05ff]/g) > L) return 'he';
+  const words = text.match(/\p{L}+/gu) || []; let best = 'en', top = 0;
+  for (const k in WORDS) { const set = new Set(WORDS[k].split(' ')), c = words.filter(w => set.has(w)).length; if (c > top) { top = c; best = k; } }
+  return best;
+}
+const ABBR = /(?:^|[\s(])(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|Gen|Col|Sgt|Capt|Lt|Rev|Hon|Gov|Sen|Rep|vs|etc|al|e\.g|i\.e|cf|Fig|Figs|Eq|No|Nos|Vol|pp|p|ch|Sec|approx|Inc|Ltd|Co|Corp|Jan|Feb|Mar|Apr|Aug|Sept?|Oct|Nov|Dec|\p{Lu}|(?:\p{Lu}\.)+\p{Lu})\.\s*$/u;
+function sentences(text, lang) {
+  let parts;
+  if (self.Intl?.Segmenter) { try { parts = [...new Intl.Segmenter(lang, { granularity: 'sentence' }).segment(text)].map(s => s.segment); } catch {} }
+  parts ||= text.match(/[^.!?。！？]+(?:[.!?。！？]+["'”’)\]]*\s*|$)/g) || [text];
+  const out = [];
+  for (const s of parts) {
+    const last = out[out.length - 1];
+    if (last !== undefined && (ABBR.test(last) && !/^(The|This|It|He|She|We|They|In|But|And)\s/.test(s) || !/[\p{L}\p{N}]/u.test(s) || /^\d{1,3}[.)]\s*$/.test(last))) out[out.length - 1] += s;
+    else out.push(s);
+  }
+  return out;
+}
+
+/* ---------- Document ---------- */
+const doc = $('doc'), scroll = $('scroll');
+let S = [], spans = [], pageOf = [], pageCount = 0, ahead = [], cur = 0, off = 0, lang = 'en';
+
+function show(d, pos = 0) {
+  stop();
+  lang = d.lang || detectLang(d.paras); doc.lang = lang;
+  S = []; spans = []; natClear(); pageOf = []; pageCount = d.pages || 0;
+  const frag = document.createDocumentFragment();
+  for (const p of d.paras) {
+    const el = document.createElement(p.h ? 'h3' : 'p');
+    for (const s of sentences(p.t, lang)) {
+      const span = document.createElement('span'); span.className = 's'; span.dataset.i = S.length; span.textContent = s.trimEnd();
+      S.push(span.textContent); spans.push(span); pageOf.push(p.pg || 0); el.append(span, ' ');
+    }
+    frag.append(el);
+  }
+  doc.replaceChildren(frag);
+  ahead = new Array(S.length + 1).fill(0);
+  for (let i = S.length - 1; i >= 0; i--) ahead[i] = ahead[i + 1] + S[i].length + 6;
+  $('title').textContent = d.title;
+  cur = Math.min(Math.max(0, pos | 0), S.length - 1); off = 0;
+  fillVoices(true); mark(false);
+}
+function openDoc(d) {
+  d.lang = detectLang(d.paras);
+  book('readwrite', b => b.put(d, 'open')); bookId = idOf(d);
+  const at = places[bookId] || 0; // a book you've opened before picks up where you stopped
+  show(d, at); setPanel(false); scroll.scrollTop = 0; if (at) requestAnimationFrame(() => toCurrent(true));
+}
+function setPanel(on) {
+  $('panel').hidden = !on; $('open').setAttribute('aria-expanded', on);
+  if (on) scroll.scrollTop = 0;
+}
+
+/* ---------- Highlight and scroll ---------- */
+let follow = true, lastOn = null;
+const canWord = !!(self.CSS?.highlights && self.Highlight);
+function mark(move = true) {
+  lastOn?.classList.remove('on'); lastOn?.removeAttribute('aria-current');
+  lastOn = spans[cur]; if (!lastOn) return;
+  lastOn.classList.add('on'); lastOn.setAttribute('aria-current', 'true');
+  if (canWord) CSS.highlights.delete('word');
+  $('count').textContent = pageCount && pageOf[cur] ? `Page ${pageOf[cur]} of ${pageCount}` : `Sentence ${cur + 1} of ${S.length}`; showLeft();
+  if (bookId) { places[bookId] = cur; store.set('reader-places', places); }
+  if (move && follow) toCurrent();
+}
+function showLeft() {
+  const min = Math.ceil((ahead[cur] || 0) / (14.5 * settings.rate) / 60);
+  $('left').textContent = min < 60 ? `About ${min} min left` : `About ${Math.floor(min / 60)} h ${min % 60} min left`;
+}
+function toCurrent(force) {
+  const r = spans[cur]?.getClientRects()[0], box = scroll.getBoundingClientRect(); if (!r) return;
+  const end = spans[cur].getBoundingClientRect().bottom, top = r.top - box.top;
+  if (!force && top > box.height * .12 && end - box.top < box.height * .72) return;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  scroll.scrollTo({ top: scroll.scrollTop + top - box.height * .25, behavior: calm ? 'auto' : 'smooth' });
+}
+function markWord(from) {
+  const node = spans[cur]?.firstChild; if (!canWord || !node) return;
+  const m = /^[^\s]+/.exec(S[cur].slice(from)); if (!m) return;
+  const r = document.createRange(); r.setStart(node, from); r.setEnd(node, from + m[0].length);
+  CSS.highlights.set('word', new Highlight(r));
+}
+const setFollow = on => { follow = on; $('back').hidden = on || !playing; };
+for (const e of ['touchmove', 'wheel']) scroll.addEventListener(e, () => playing && follow && setFollow(false), { passive: true });
+$('back').onclick = () => { setFollow(true); toCurrent(true); };
+
+/* ---------- Speech ----------
+   iOS Safari: pause()/resume() can hang, long utterances stall, speak() right after cancel()
+   can be dropped, and an utterance that is garbage-collected never reports its end. So each
+   utterance is one short chunk, pause is cancel + remember the word, and a watchdog recovers. */
+const synth = self.speechSynthesis;
+let playing = false, gen = 0, live = null, liveEnd = 0, sentAt = 0, startedAt = 0, heardAt = 0, tries = 0, fails = 0, quiet = 0, timer = 0, lock = null;
+
+function chunkEnd(text, from) { // long sentences are split at a comma or space
+  if (text.length - from <= 220) return text.length;
+  const part = text.slice(from, from + 220), cut = Math.max(...[...',;:，、；'].map(c => part.lastIndexOf(c))) + 1;
+  return from + (cut > 80 ? cut : part.lastIndexOf(' ') > 40 ? part.lastIndexOf(' ') + 1 : 220);
+}
+function speak(natural) {
+  const my = ++gen; clearTimeout(timer);
+  while (cur < S.length && !/[\p{L}\p{N}]/u.test(S[cur].slice(off))) { if (cur === S.length - 1) return finish(); cur++; off = 0; mark(); }
+  if (isNat()) { synth?.cancel(); return natSpeak(); }
+  audio.pause();
+  sentAt = Date.now(); startedAt = 0; quiet = 0;
+  const go = () => {
+    if (my !== gen || !playing) return;
+    const base = off, end = chunkEnd(S[cur], base), u = new SpeechSynthesisUtterance(S[cur].slice(base, end));
+    const v = pickedVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang;
+    u.rate = settings.rate;
+    u.onstart = () => { if (my === gen) startedAt = heardAt = Date.now(); };
+    u.onboundary = e => { if (my !== gen || e.name === 'sentence') return; heardAt = Date.now(); startedAt ||= heardAt; off = Math.min(base + e.charIndex, S[cur].length); markWord(off); };
+    u.onend = () => { if (my === gen) { tries = fails = 0; advance(end); } };
+    u.onerror = e => {
+      if (my !== gen) return;
+      if (e.error === 'interrupted' || e.error === 'canceled') { // a call, Siri or another app: pick up again at the same word
+        startedAt = 0; sentAt = Date.now();
+        if (!document.hidden) { clearTimeout(timer); timer = setTimeout(() => my === gen && playing && !document.hidden && retry(), 700); }
+        return;
+      }
+      if (e.error === 'not-allowed') { pause(); return toast('Safari blocked the sound. Tap play again.'); }
+      retry();
+    };
+    live = u; liveEnd = end; sentAt = Date.now(); // `live` keeps the utterance from being garbage-collected
+    if (synth.paused) synth.resume();
+    synth.speak(u);
+  };
+  // The first speak() must run inside the tap itself, so only wait when something is being cancelled.
+  if (!natural && (synth.speaking || synth.pending)) { synth.cancel(); timer = setTimeout(go, 90); } else go();
+}
+function advance(end) {
+  if (end < S[cur].length) { off = end; return speak(true); }
+  if (cur >= S.length - 1) return finish();
+  cur++; off = 0; mark(); speak(true);
+}
+function retry() { // same words again, then the default voice, then move on; only a dead engine stops playback
+  if (++fails > 8) { fails = tries = 0; pause(); return toast('The voice stopped responding. Press play to carry on, or try another voice.'); }
+  gen++; synth.cancel(); clearTimeout(timer); sentAt = Date.now(); startedAt = 0;
+  const my = gen, skip = ++tries > 2; if (tries === 2) skipVoice = true;
+  timer = setTimeout(() => {
+    if (my !== gen || !playing) return;
+    if (skip) { tries = 0; skipVoice = false; advance(liveEnd); } else speak(true);
+  }, 200);
+}
+setInterval(() => { // watchdog
+  if (!playing || document.hidden || isNat()) return;
+  const now = Date.now();
+  if (!startedAt) { if (now - sentAt > 4500) retry(); return; }
+  if (!synth.speaking && !synth.pending) { if (++quiet >= 2) advance(liveEnd); return; }
+  quiet = 0;
+  const cps = /ja|zh|ko/.test(lang) ? 2.5 : 7;
+  if (now - heardAt > 6000 && now - startedAt > (live.text.length / (cps * settings.rate) + 6) * 1000) retry();
+}, 700);
+
+async function stayAwake(on) { // the page must stay on screen for iOS to keep talking
+  try { if (on && !lock) { lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => lock = null; } else if (!on) { await lock?.release(); lock = null; } } catch {}
+}
+function setPlaying(on) {
+  playing = on;
+  $('playIcon').setAttribute('d', on ? 'M7 5h3v14H7ZM14 5h3v14h-3Z' : 'M8 5v14l11-7Z');
+  $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+  stayAwake(on && !isNat());
+  if (!on) $('back').hidden = true;
+}
+function play() {
+  if (!synth && !isNat()) return toast('This browser can’t speak text. Open the page in Safari.');
+  if (!S.length) return;
+  tries = fails = 0; skipVoice = false; $('toast').hidden = true;
+  setPlaying(true); setFollow(true);
+  if (!voices.length) fillVoices();
+  speak(); mark();
+}
+function pause() { gen++; clearTimeout(timer); setPlaying(false); audio.pause(); synth?.cancel(); }
+function stop() { pause(); off = 0; }
+function finish() { gen++; setPlaying(false); audio.pause(); cur = 0; off = 0; mark(false); toast('Finished. Press play to start again.'); }
+function jump(i, start) {
+  cur = Math.min(Math.max(0, i), S.length - 1); off = 0; tries = 0;
+  if (start && !playing) return play();
+  setFollow(true); if (playing) speak(); mark();
+}
+$('play').onclick = () => playing ? pause() : play();
+$('prev').onclick = () => jump(cur - 1);
+$('next').onclick = () => jump(cur + 1);
+doc.onclick = e => {
+  const s = e.target.closest('.s'); if (!s || document.body.classList.contains('plainview') || String(getSelection()).length) return;
+  jump(+s.dataset.i, true);
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !playing) return;
+  sentAt = heardAt = Date.now(); if (startedAt) startedAt = sentAt; if (!isNat()) stayAwake(true);
+  tries = fails = 0; setTimeout(() => playing && (isNat() ? audio.paused : !synth.speaking) && speak(), 400); // iOS cut the voice while we were away
+});
+addEventListener('pagehide', () => synth?.cancel());
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select,button') || !$('siri').hidden || document.body.classList.contains('plainview')) return;
+  if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+  if (e.key === 'ArrowLeft') $('prev').click();
+  if (e.key === 'ArrowRight') $('next').click();
+});
+
+/* ---------- Natural voices ----------
+   A small voice model runs in a worker and makes real audio a few minutes ahead. One <audio> element
+   plays it, so there is no robotic system voice and playback can continue with the screen locked. */
+const NAT_LANGS = ['en', 'fr', 'es', 'pt', 'ko', 'de', 'it', 'ja', 'ru', 'ar'], NAT_NAMES = ['Sarah', 'Lily', 'Jessica', 'Olivia', 'Emily', 'Alex', 'James', 'Robert', 'Sam', 'Daniel'];
+const audio = new Audio(); audio.preload = 'auto'; audio.preservesPitch = audio.webkitPreservesPitch = true;
+const nat = { worker: null, state: 'off', busy: false, now: null, clips: new Map(), bad: new Map(), speed: .5 };
+const isNat = () => /^nat:/.test($('voice').value);
+const natKey = (i, o) => $('voice').value + '|' + i + '|' + o;
+const SILENCE = (() => { // half a second of nothing, looped while the next words are being made, so iOS keeps the audio open
+  const n = 4000, b = new Uint8Array(44 + n * 2), d = new DataView(b.buffer), w = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+  w(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 16000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+})();
+
+function showNat() {
+  const loading = nat.state === 'loading';
+  $('nat').hidden = !(loading || (nat.state !== 'ready' && NAT_LANGS.includes(lang) && !(settings.natReady && isNat())));
+  $('natGet').hidden = loading; $('natWait').hidden = !loading;
+}
+function loadNat() {
+  if (nat.state === 'loading' || nat.state === 'ready') return;
+  nat.state = 'loading'; settings.natTrying = (settings.natTrying || 0) + 1; saveSettings(); // left set if the phone runs out of memory and reloads the page
+  $('natProg').value = 0; $('natMsg').textContent = 'Loading natural voices'; showNat();
+  const fail = why => {
+    nat.worker?.terminate(); nat.worker = null; nat.state = 'off'; nat.busy = false; delete settings.natTrying; settings.natReady = 0;
+    if (/^nat:/.test(settings.voices[lang])) delete settings.voices[lang];
+    saveSettings(); const was = playing; pause(); fillVoices(true); showNat();
+    toast('The natural voices didn’t load. Check your connection and free space, then try again.' + (was ? ' Press play to use the standard voice.' : '')); console.warn(why);
+  };
+  let w; try { w = nat.worker = new Worker('voice/worker.js'); } catch (e) { return fail(e); }
+  w.onerror = e => fail(e.message);
+  w.onmessage = ({ data: m }) => {
+    if (m.type === 'failed') return fail(m.message);
+    if (m.type === 'progress') { $('natProg').value = m.value; $('natMsg').textContent = m.value < .995 ? `Loading natural voices, ${Math.floor(m.value * 100)}%` : 'Starting natural voices'; return; }
+    if (m.type === 'ready') { nat.state = 'ready'; settings.natReady = 1; delete settings.natTrying; saveSettings(); showNat(); return pump(); }
+    // a finished clip
+    nat.busy = false; const job = nat.job;
+    if (!job || job.key !== m.key) return pump(); // for a document that has since been closed
+    if (m.error) { const n = (nat.bad.get(m.key) || 0) + 1; nat.bad.set(m.key, n); if (n > 1) nat.clips.set(m.key, { ...job, dur: 0, skip: true }); console.warn(m.error); }
+    else { nat.speed = nat.speed * .6 + m.took / m.dur * .4; nat.clips.set(m.key, { ...job, dur: m.dur, url: URL.createObjectURL(new Blob([m.buf], { type: 'audio/wav' })) }); }
+    if (playing && isNat() && !nat.now && natKey(cur, off) === m.key && nat.clips.has(m.key)) natSpeak(); else pump();
+  };
+  w.postMessage({ type: 'load' });
+}
+function natClear() { for (const c of nat.clips.values()) c.url && URL.revokeObjectURL(c.url); nat.clips.clear(); nat.bad.clear(); nat.now = nat.job = null; }
+function setPace() { audio.defaultPlaybackRate = audio.playbackRate = settings.rate; }
+function sound() { // start whatever is loaded
+  setPace();
+  audio.play().catch(e => { if (e.name === 'NotAllowedError' && playing) { pause(); toast('Tap play to carry on.'); } });
+}
+function natSpeak() {
+  const k = natKey(cur, off), c = nat.clips.get(k);
+  if (c?.skip) return advance(c.end);
+  if (nat.now === k && !audio.ended) sound(); // resume mid-sentence
+  else if (c) { nat.now = k; audio.loop = false; audio.src = c.url; sound(); showLeft(); media(); }
+  else { nat.now = null; audio.loop = true; if (audio.src !== SILENCE) audio.src = SILENCE; sound(); $('left').textContent = 'Getting the voice ready…'; }
+  if (nat.state === 'ready') pump(); else loadNat();
+}
+function pump() { // make the first missing clip, up to about three minutes ahead
+  if (nat.state !== 'ready' || nat.busy || !isNat() || !playing) return;
+  for (const [k, c] of nat.clips) if (k !== nat.now && (c.i < cur - 2 || c.i > cur + 80 || !k.startsWith($('voice').value + '|'))) { c.url && URL.revokeObjectURL(c.url); nat.clips.delete(k); }
+  let i = cur, o = off, ahead = 0;
+  while (i < S.length && ahead < 180 * settings.rate && i < cur + 60) {
+    if (!/[\p{L}\p{N}]/u.test(S[i].slice(o))) { i++; o = 0; continue; }
+    const key = natKey(i, o), c = nat.clips.get(key), end = chunkEnd(S[i], o);
+    if (!c) {
+      const last = end >= S[i].length, para = last && spans[i].parentElement !== spans[i + 1]?.parentElement;
+      nat.busy = true; nat.job = { key, i, end };
+      const load = nat.speed * settings.rate; // extra refinement when the phone is fast; under 4 passes it starts to slur words
+      return nat.worker.postMessage({ type: 'say', key, text: S[i].slice(o, end), lang, voice: +$('voice').value.slice(4), steps: load > .75 ? 4 : load > .3 || ahead < 20 ? 5 : 8, pause: para ? .55 : last ? .22 : .08 });
+    }
+    ahead += c.dur; if (end >= S[i].length) { i++; o = 0; } else o = end;
+  }
+}
+audio.onended = () => { if (!playing || !nat.now) return; const c = nat.clips.get(nat.now); nat.now = null; advance(c ? c.end : S[cur].length); };
+audio.onerror = () => { if (!playing || !nat.now) return; const k = nat.now; nat.now = null; nat.clips.delete(k); if (++fails > 3) return pause(), toast('The sound stopped. Press play to carry on.'); natSpeak(); };
+audio.onpause = () => { if (playing && isNat() && !audio.ended && !document.hidden) setPlaying(false); }; // headphones out, a call
+function media() { // lock screen controls
+  try {
+    const m = navigator.mediaSession; m.metadata = new MediaMetadata({ title: $('title').textContent, artist: 'PDF Reader' });
+    for (const [a, f] of [['play', play], ['pause', pause], ['previoustrack', () => jump(cur - 1)], ['nexttrack', () => jump(cur + 1)]]) m.setActionHandler(a, f);
+  } catch {}
+}
+$('natGet').onclick = () => { navigator.storage?.persist?.().catch(() => {}); settings.voices[lang] = 'nat:0'; saveSettings(); choose('nat:0'); off = 0; loadNat(); if (playing) speak(); };
+
+/* ---------- Speed and voice ---------- */
+let lastVoice = '', voices = [], shownVoices = '', skipVoice = false;
+const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Fred|Junior|Kathy|Ralph)\b/;
+const base = l => (l || '').replace('_', '-').split('-')[0].toLowerCase();
+function rank(v) {
+  const id = v.name + v.voiceURI, home = v.lang.replace('_', '-') === navigator.language;
+  return (NOVELTY.test(v.name) ? -50 : 0) + (/premium/i.test(id) ? 12 : /enhanced|natural/i.test(id) ? 9 : 0) + (/Samantha/.test(v.name) ? 3 : 0) + (home ? 5 : 0) + (v.default ? 2 : 0);
+}
+function pickedVoice() { // look it up each time: iOS replaces its voice objects
+  if (skipVoice || !synth) return null;
+  const uri = $('voice').value; return synth.getVoices().find(v => v.voiceURI === uri) || null;
+}
+const natGroup = () => {
+  if (!NAT_LANGS.includes(lang)) return [];
+  const o = document.createElement('optgroup'); o.label = 'Natural voices';
+  o.append(...NAT_NAMES.map((n, i) => new Option(n + ' (natural)', 'nat:' + i))); return [o];
+};
+function choose(uri) { $('voice').value = uri; lastVoice = $('voice').value; showNat(); }
+function fillVoices(force) {
+  const list = synth?.getVoices() || [], sig = lang + list.map(v => v.voiceURI).join();
+  if (!list.length) { if (force || !shownVoices) { $('voice').replaceChildren(...natGroup(), new Option('Default voice', ''), new Option('Siri voice…', 'siri')); shownVoices = 'none'; choose(NAT_LANGS.includes(lang) && (settings.natReady || /^nat:/.test(settings.voices[lang])) ? settings.voices[lang] || 'nat:0' : ''); } return; }
+  if (sig === shownVoices && !force) return;
+  shownVoices = sig;
+  voices = [...list].sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name));
+  let names; try { names = new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }); } catch {}
+  const label = l => { try { return names.of(l.replace('_', '-')); } catch { return l; } };
+  const groups = new Map(), put = (g, v) => groups.has(g) ? groups.get(g).push(v) : groups.set(g, [v]);
+  const mine = voices.filter(v => base(v.lang) === lang);
+  for (const v of mine) if (!NOVELTY.test(v.name)) put('Suggested', v);
+  for (const v of mine) if (NOVELTY.test(v.name)) put('Robotic and novelty', v);
+  for (const v of voices.filter(v => base(v.lang) !== lang).sort((a, b) => label(a.lang).localeCompare(label(b.lang)))) put(label(v.lang), v);
+  $('voice').replaceChildren(...natGroup(), new Option('Siri voice…', 'siri'), new Option('iPhone’s default voice', ''), ...[...groups].map(([g, vs]) => {
+    const o = document.createElement('optgroup'); o.label = g;
+    o.append(...vs.map(v => {
+      const q = /premium/i.test(v.voiceURI + v.name) ? 'Premium' : /enhanced/i.test(v.voiceURI + v.name) ? 'Enhanced' : '';
+      const name = v.name.replace(/\s*\(.*\)$/, ''), region = v.lang.split(/[-_]/).pop();
+      return new Option(`${name} (${[region, q].filter(Boolean).join(', ')})`, v.voiceURI);
+    })); return o;
+  }));
+  const want = settings.voices[lang];
+  const has = [...$('voice').options].some(o => o.value === want && want !== 'siri');
+  choose(has ? want : settings.natReady && NAT_LANGS.includes(lang) ? 'nat:0' : (mine[0] || voices[0]).voiceURI);
+}
+if (synth) {
+  synth.onvoiceschanged = () => fillVoices();
+  let n = 0; const poll = setInterval(() => { fillVoices(); if (voices.length || ++n > 24) clearInterval(poll); }, 250); // some iOS versions never fire the event
+}
+const again = () => { if (playing) { tries = 0; speak(); } }; // carry on from the current word
+$('voice').onchange = () => {
+  if ($('voice').value === 'siri') { $('voice').value = lastVoice; return siri(true); }
+  lastVoice = settings.voices[lang] = $('voice').value; skipVoice = false; saveSettings(); showNat();
+  if (isNat()) { off = 0; loadNat(); }
+  again();
+};
+const asX = v => +(+v).toFixed(2) + 'x';
+function showRate() { // the panel follows the slider; the bar shows the saved speed
+  const v = +$('rate').value, p = (v - .5) / 3.5;
+  $('speedTitle').textContent = 'Reading speed: ' + asX(v); $('rate').setAttribute('aria-valuetext', asX(v));
+  $('rate').style.setProperty('--p', `calc(14px + ${p} * (100% - 28px))`);
+  for (const b of $('quick').children) b.setAttribute('aria-pressed', +b.dataset.v === v);
+  $('speed').textContent = asX(settings.rate);
+}
+$('rate').oninput = showRate;
+$('quick').onclick = e => { const v = e.target.dataset.v; if (v) { $('rate').value = v; showRate(); } };
+$('speed').onclick = () => { $('rate').value = settings.rate; showRate(); $('sheet').showModal(); };
+$('grab').onclick = () => $('sheet').close();
+$('sheet').onclick = e => { if (e.target === $('sheet') && e.clientY < $('sheet').getBoundingClientRect().top) $('sheet').close(); };
+let dragY = null; // swipe the panel down to close it
+$('sheet').addEventListener('touchstart', e => dragY = e.target.id === 'rate' ? null : e.touches[0].clientY, { passive: true });
+$('sheet').addEventListener('touchend', e => { if (dragY !== null && e.changedTouches[0].clientY - dragY > 70) $('sheet').close(); dragY = null; });
+$('saveSpeed').onclick = () => {
+  const changed = settings.rate !== +$('rate').value;
+  settings.rate = +$('rate').value; saveSettings(); showRate(); $('sheet').close();
+  if (changed) { showLeft(); if (isNat()) setPace(); else again(); }
+};
+
+/* ---------- Siri voice: hand the text to iOS ---------- */
+const restOfDoc = () => { // from the current paragraph to the end
+  const all = [...doc.children], at = all.indexOf(spans[cur]?.parentElement); return all.slice(Math.max(0, at));
+};
+function siri(on) { if (on) pause(); $('siri').hidden = !on; $('copied').textContent = ''; if (on) { $('siri').scrollTop = 0; $('siriTitle').focus(); } }
+function plainView(on) {
+  siri(false);
+  const rest = new Set(restOfDoc()); for (const el of doc.children) el.hidden = on && !rest.has(el);
+  if (canWord) CSS.highlights.delete('word');
+  document.body.classList.toggle('plainview', on); document.documentElement.classList.toggle('plainview', on);
+  if (on) scrollTo(0, 0); else toCurrent(true);
+}
+$('siriClose').onclick = () => siri(false);
+$('plainGo').onclick = () => plainView(true);
+$('leave').onclick = () => plainView(false);
+$('copyAll').onclick = async () => {
+  const text = restOfDoc().map(el => el.textContent.trim()).join('\n\n');
+  let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.append(t);
+    t.select(); t.setSelectionRange(0, text.length); try { ok = document.execCommand('copy'); } catch {} t.remove();
+  }
+  $('copied').textContent = ok ? 'Copied. Now run your shortcut.' : 'Copying was blocked. Open this page in Safari and try again.';
+};
+
+/* ---------- Opening files ---------- */
+const CDNS = [new URL('lib/', location.href).href];
+let pdfReady = null, job = 0;
+const addScript = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('load')); }; document.head.append(s); });
+function loadPdfJs() {
+  return pdfReady ||= (async () => {
+    for (const c of CDNS) try { await addScript(c + 'pdf.min.js'); pdfjsLib.GlobalWorkerOptions.workerSrc = c + 'pdf.worker.min.js'; return pdfjsLib; } catch {}
+    pdfReady = null; throw new Error('offline');
+  })();
+}
+function status(text, value, bad) {
+  $('status').hidden = !text; $('msg').textContent = text || ''; $('status').classList.toggle('bad', !!bad);
+  $('prog').hidden = value == null; $('prog').value = value || 0; $('lock').hidden = true;
+}
+async function openPdf(file) {
+  const my = ++job; pause(); setPanel(true); status('Opening ' + file.name, 0);
+  let task;
+  try {
+    const [lib, data] = await Promise.all([loadPdfJs(), file.arrayBuffer()]);
+    if (my !== job) return;
+    task = lib.getDocument({ data, isEvalSupported: false, disableFontFace: true, verbosity: 0 });
+    task.onPassword = (give, why) => {
+      if (my !== job) return;
+      status(why === 2 ? 'That password didn’t work. Try again.' : 'This PDF is locked. Enter its password.', null);
+      $('lock').hidden = false; $('lockWord').value = ''; $('lockWord').focus();
+      $('lock').onsubmit = e => { e.preventDefault(); status('Unlocking', 0); give($('lockWord').value); $('lockWord').value = ''; };
+    };
+    const pdf = await task.promise, pages = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      if (my !== job) return task.destroy();
+      status(`Reading page ${n} of ${pdf.numPages}`, n / pdf.numPages);
+      const page = await pdf.getPage(n), content = await page.getTextContent();
+      pages.push(pageLines(content.items, n, page.view[3] - page.view[1])); page.cleanup();
+    }
+    if (my !== job) return;
+    const paras = buildParagraphs(pages);
+    task.destroy();
+    if (!paras.length) return status('This PDF is a scan with no text in it. Open it in Files, press and hold the words to copy them, then paste them here.', null, true), setPaste(true);
+    status(''); openDoc({ title: file.name.replace(/\.pdf$/i, ''), paras, pages: pages.length });
+  } catch (e) {
+    if (my !== job) return; task?.destroy();
+    status(e.message === 'offline' ? 'Couldn’t load the PDF tool. Check your connection and choose the file again.' : e.name === 'InvalidPDFException' ? 'That file isn’t a readable PDF. Choose another one.' : 'Couldn’t read this PDF. Try again, or paste its text below.', null, true);
+  }
+}
+$('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openPdf(f); };
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openPdf(f); });
+
+function setPaste(on) { $('paste').hidden = !on; $('pasteToggle').hidden = on; $('pasteToggle').setAttribute('aria-expanded', on); }
+$('pasteToggle').onclick = () => { setPaste(true); $('draft').focus(); };
+$('draft').value = store.get('reader-draft') || ''; if ($('draft').value) setPaste(true);
+$('draft').oninput = () => store.set('reader-draft', $('draft').value);
+$('usePaste').onclick = () => {
+  const paras = cleanPaste($('draft').value);
+  if (!paras.length) return status('Paste some text first.', null, true);
+  job++; status(''); $('draft').blur(); $('draft').value = ''; store.set('reader-draft', ''); setPaste(false);
+  const first = paras[0].t; openDoc({ title: first.length > 48 ? first.slice(0, 48).replace(/\s\S*$/, '') + '…' : first, paras });
+};
+
+/* ---------- Header ---------- */
+$('open').onclick = () => { const on = $('panel').hidden; if (on) pause(); setPanel(on); if (!on) toCurrent(true); };
+const setSize = n => { settings.size = Math.min(36, Math.max(16, n)); document.documentElement.style.setProperty('--size', settings.size + 'px'); };
+$('smaller').onclick = () => { setSize(settings.size - 2); saveSettings(); };
+$('bigger').onclick = () => { setSize(settings.size + 2); saveSettings(); };
+const root = document.documentElement, showLook = () => { const d = root.dataset.look === 'dark'; $('look').setAttribute('aria-pressed', d); document.querySelector('[name=theme-color]').content = d ? '#150b1c' : '#ffffff'; };
+$('look').onclick = () => { root.dataset.chosen = 1; settings.look = root.dataset.look = root.dataset.look === 'dark' ? 'light' : 'dark'; saveSettings(); showLook(); };
+let toastTimer = 0;
+function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 6000); }
+
+/* ---------- Start ---------- */
+const SAMPLE = { title: 'PDF Reader', lang: 'en', paras: [
+  { t: 'Try it with this sample', h: 1 },
+  { t: 'Press the yellow button to hear this page. The sentence being read is highlighted, and the page scrolls to keep up with it.', h: 0 },
+  { t: 'Tap any sentence to start from there. The arrows beside the play button move one sentence at a time.', h: 0 },
+  { t: 'For a voice that sounds like a person, tap Get natural voices. Tap the speed button to change how fast it reads, and use the menu to change the voice. Both take effect from the word you are on. For a Siri voice, choose Siri voice in that menu.', h: 0 },
+  { t: 'If you hear nothing, turn up the volume and check that silent mode is off. With a standard voice, keep this page on screen while you listen.', h: 0 }
+] };
+setSize(settings.size); $('rate').value = settings.rate; showRate(); showLook();
+show(SAMPLE);
+book('readonly', b => b.get('open')).then(d => { if (!d?.paras?.length || bookId || playing) return; bookId = idOf(d); show(d, places[bookId] || 0); setPanel(false); requestAnimationFrame(() => toCurrent(true)); });
+const asApp = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+$('install').hidden = asApp || !/iPhone|iPad/.test(navigator.userAgent);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+addEventListener('pagehide', () => { if (nat.state === 'loading') { delete settings.natTrying; saveSettings(); } }); // leaving early isn't a crash
+if (settings.natTrying > 1) { // the page died twice while starting the voices, so don't loop
+  delete settings.natTrying; settings.natReady = 0; for (const k in settings.voices) if (/^nat:/.test(settings.voices[k])) delete settings.voices[k];
+  saveSettings(); fillVoices(true); toast('The natural voices didn’t finish starting. Close other tabs, then try them again.');
+} else if (isNat()) loadNat();
+setTimeout(() => loadPdfJs().catch(() => {}), 800); // warm up so the first PDF opens quickly
+}
+</script>
+</body>
+</html>
