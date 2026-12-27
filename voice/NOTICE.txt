@@ -7,3 +7,4 @@ Runtime: ONNX Runtime Web 1.18.0, MIT License, Copyright (c) Microsoft Corporati
 British narrators: Kokoro 82M v1.0 by hexgrad (Apache-2.0), int8 ONNX conversion from the k2-fsa/sherpa-onnx project.
 Arthur is an even blend of the model's Lewis and Fable voices.
 Pronunciation: phonemizer 1.2.1 (Apache-2.0) with eSpeak NG (GPL-3.0), source at https://github.com/espeak-ng/espeak-ng
+The Kokoro model file was modified for this app: its long convolutions were rewritten as equivalent frequency-domain filters for speed.

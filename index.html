@@ -447,9 +447,10 @@ const synth = self.speechSynthesis;
 let playing = false, gen = 0, live = null, liveEnd = 0, sentAt = 0, startedAt = 0, heardAt = 0, tries = 0, fails = 0, quiet = 0, timer = 0, lock = null;
 
 function chunkEnd(text, from) { // long sentences are split at a comma or space
-  if (text.length - from <= 220) return text.length;
-  const part = text.slice(from, from + 220), cut = Math.max(...[...',;:，、；'].map(c => part.lastIndexOf(c))) + 1;
-  return from + (cut > 80 ? cut : part.lastIndexOf(' ') > 40 ? part.lastIndexOf(' ') + 1 : 220);
+  const max = engineOf($('voice').value) === 'brit' ? 140 : 220; // the narrators need more memory per second of sound
+  if (text.length - from <= max) return text.length;
+  const part = text.slice(from, from + max), cut = Math.max(...[...',;:，、；'].map(c => part.lastIndexOf(c))) + 1;
+  return from + (cut > 60 ? cut : part.lastIndexOf(' ') > 40 ? part.lastIndexOf(' ') + 1 : max);
 }
 function speak(natural) {
   const my = ++gen; clearTimeout(timer);
@@ -603,7 +604,7 @@ function loadNat() {
   };
   w.postMessage({ type: 'load', threads: settings.oneThread ? 1 : Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)) });
 }
-function natClear() { for (const c of nat.clips.values()) c.url && URL.revokeObjectURL(c.url); nat.clips.clear(); nat.bad.clear(); nat.now = nat.job = null; }
+function natClear() { for (const c of nat.clips.values()) c.url && URL.revokeObjectURL(c.url); nat.clips.clear(); nat.bad.clear(); nat.now = nat.job = null; nat.used = 0; }
 function setPace() { audio.defaultPlaybackRate = audio.playbackRate = settings.rate; }
 function sound() { // start whatever is loaded
   setPace();
@@ -615,6 +616,7 @@ function readyAhead() { // seconds of finished audio from here, or Infinity if t
   return Infinity;
 }
 function natSpeak(ranDry) {
+  nat.used = 1;
   if (ranDry && !nat.clips.has(natKey(cur, off))) nat.hold = 1; else if (!ranDry) nat.hold = 0; // on a slow phone, one longer wait beats a gap after every sentence
   const k = natKey(cur, off), c = nat.clips.get(k);
   if (c?.skip) return advance(c.end);
@@ -624,7 +626,7 @@ function natSpeak(ranDry) {
   if (nat.state === 'ready') pump(); else loadNat();
 }
 function pump() { // make the first missing clip, up to about three minutes ahead
-  if (nat.state !== 'ready' || nat.busy || !isNat() || !playing) return;
+  if (nat.state !== 'ready' || nat.busy || !isNat() || !(playing || nat.used)) return; // keeps getting ahead while paused
   for (const [k, c] of nat.clips) if (k !== nat.now && (c.i < cur - 2 || c.i > cur + 80 || !k.startsWith($('voice').value + '|'))) { c.url && URL.revokeObjectURL(c.url); nat.clips.delete(k); }
   let i = cur, o = off, ahead = 0;
   while (i < S.length && ahead < 180 * settings.rate && i < cur + 60) {
@@ -667,7 +669,7 @@ const natGroup = () => {
   const o = document.createElement('optgroup'); o.label = 'Natural voices';
   o.append(...NAT_NAMES.map((n, i) => new Option(n + ' (natural)', 'nat:' + i)));
   if (lang !== 'en') return [o];
-  const b = document.createElement('optgroup'); b.label = 'British narrators (120 MB, once)';
+  const b = document.createElement('optgroup'); b.label = 'British narrators (130 MB, once)';
   b.append(...BRITISH.map((n, i) => new Option(n + ' (British)', 'brit:' + i))); return [o, b];
 };
 function choose(uri) { $('voice').value = uri; lastVoice = $('voice').value; showNat(); }

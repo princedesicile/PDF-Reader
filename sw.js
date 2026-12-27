@@ -1,5 +1,5 @@
 // Keeps the app itself on the phone so it opens offline. The voice files are saved separately by voice/worker.js.
-const CACHE = 'reader-2';
+const CACHE = 'reader-3';
 const FILES = ['./', 'manifest.webmanifest', 'icons/180.png', 'icons/192.png', 'lib/pdf.min.js', 'lib/pdf.worker.min.js', 'voice/common.js', 'voice/worker.js', 'voice/british.js', 'voice/phonemizer.js', 'voice/ort.wasm.min.js', 'voice/ort-wasm-simd.wasm',
   'fonts/atkinson-hyperlegible-latin-400-normal.woff2', 'fonts/atkinson-hyperlegible-latin-700-normal.woff2', 'fonts/atkinson-hyperlegible-latin-ext-400-normal.woff2', 'fonts/atkinson-hyperlegible-latin-ext-700-normal.woff2'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); });
